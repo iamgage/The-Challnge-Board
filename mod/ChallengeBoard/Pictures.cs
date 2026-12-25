@@ -20,7 +20,7 @@ namespace ChallengeBoard
         public Pictures(BoardApi api)
         {
             _api = api;
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.2.0");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.3.0");
             ServicePointManager.FindServicePoint(new Uri(api.Site)).ConnectionLimit = 8;
         }
 

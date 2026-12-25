@@ -37,6 +37,7 @@ namespace ChallengeBoard
             });
             zenjector.Install(Location.Menu, c =>
             {
+                c.Bind<MapJumper>().AsSingle();
                 c.Bind<BoardView>().FromNewComponentAsViewController().AsSingle();
                 c.Bind<PanelView>().FromNewComponentAsViewController().AsSingle();
                 c.BindInterfacesTo<ChallengeLeaderboard>().AsSingle();

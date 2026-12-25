@@ -17,9 +17,14 @@ namespace ChallengeBoard
 
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(2) };
 
-        public MapInstaller() => _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.2.0");
+        public MapInstaller() => _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.3.0");
 
         public bool Has(string hash) => SongCore.Collections.songWithHashPresent(hash.ToUpperInvariant());
+
+        private static async Task SongsReady()
+        {
+            for (var i = 0; i < 600 && (SongCore.Loader.AreSongsLoading || !SongCore.Loader.AreSongsLoaded); i++) await Task.Delay(200);
+        }
 
         public async Task Install(MapInfo map)
         {
@@ -44,7 +49,12 @@ namespace ChallengeBoard
                     from.CopyTo(to);
                 }
             });
+            // SongCore ignores a refresh while it is still loading, so take turns, then wait until the map is really there
+            await SongsReady();
             SongCore.Loader.Instance.RefreshSongs(false);
+            await SongsReady();
+            await Task.Delay(500); // the song packs are rebuilt just after the songs are ready
+            if (!Has(map.Hash)) throw new BoardException("Downloaded, but the game has not loaded it yet. Refresh your songs to see it.");
         }
     }
 }

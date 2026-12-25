@@ -101,17 +101,17 @@ namespace ChallengeBoard.UI
         [UIComponent("chance")] private readonly TextMeshProUGUI _chance = null!;
         [UIComponent("get")] private readonly Button _get = null!;
         private readonly Pictures _pictures;
-        private readonly Action<Pick> _onGet;
+        private readonly Action<Pick> _onPress;
         private PictureSlot? _coverSlot, _badgeSlot;
         private Pick? _pick;
 
-        public PickRowView(Pictures pictures, Action<Pick> onGet)
+        public PickRowView(Pictures pictures, Action<Pick> onPress)
         {
             _pictures = pictures;
-            _onGet = onGet;
+            _onPress = onPress;
         }
 
-        [UIAction("get")] private void Get() { if (_pick != null) _onGet(_pick); }
+        [UIAction("get")] private void Get() { if (_pick != null) _onPress(_pick); }
 
         public void Hide() => _row.SetActive(false);
 
@@ -127,9 +127,9 @@ namespace ChallengeBoard.UI
             _why.color = new Color(0.8f, 0.83f, 0.9f);
             _chance.text = $"~{p.Chance}% chance";
             _chance.color = Theme.Muted;
-            _get.interactable = !installed && !busy;
+            _get.interactable = !busy;
             var label = _get.GetComponentInChildren<TextMeshProUGUI>();
-            if (label != null) label.text = installed ? "Installed" : busy ? "Getting" : "Get map";
+            if (label != null) label.text = busy ? "Getting" : installed ? "Go to map" : "Get map";
         }
     }
 }

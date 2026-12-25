@@ -10,7 +10,7 @@ namespace ChallengeBoard
     // Shapes of the website's /api answers
     internal class NextLevel { public int Order; public string Name = ""; public string Color = ""; }
     internal class PlayerInfo { public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Rank; public int Passes; public float Points; public NextLevel? Next; }
-    internal class MapInfo { public int Id; public int? Lvl; public string Color = "#8b93a7"; public List<string> Cats = new(); public string Name = ""; public string Hash = ""; public string Diff = ""; public float Nps; public bool Review; public float? MinAcc; }
+    internal class MapInfo { public int Id; public int? Lvl; public string Color = "#8b93a7"; public List<string> Cats = new(); public string Name = ""; public string Hash = ""; public string Mode = ""; public string Diff = ""; public float Nps; public bool Review; public float? MinAcc; }
     internal class ScoreRow { public int Rank; public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Score; public float? Acc; public bool Fc; public int Miss; public string Mods = ""; public string Status = ""; public bool Cheese; public int? Cut; public long? At; public string? Bl; }
     internal class PlayerRow { public int Rank; public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Passes; public float Points; }
     internal class PlayerPage { public int Page; public int Pages; public int Total; public List<PlayerRow> Players = new(); }
@@ -31,7 +31,7 @@ namespace ChallengeBoard
         public BoardApi(Settings settings)
         {
             _settings = settings;
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.2.0");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.3.0");
         }
 
         public string Site => _settings.Server.TrimEnd('/');

@@ -27,10 +27,11 @@ namespace ChallengeBoard.UI
         [Inject] private readonly BoardApi _api = null!;
         [Inject] private readonly Session _session = null!;
         [Inject] private readonly MapInstaller _maps = null!;
+        [Inject] private readonly MapJumper _jumper = null!;
         [Inject] private readonly Pictures _pictures = null!;
 
         [UIValue("rows")] private List<object> Rows => _rows ??= Enumerable.Range(0, RowsPerPage + 1).Select(_ => (object)new ScoreRowView(_pictures, Open)).ToList();
-        [UIValue("picks")] private List<object> Picks => _picks ??= Enumerable.Range(0, PicksPerPage).Select(_ => (object)new PickRowView(_pictures, GetMap)).ToList();
+        [UIValue("picks")] private List<object> Picks => _picks ??= Enumerable.Range(0, PicksPerPage).Select(_ => (object)new PickRowView(_pictures, PressPick)).ToList();
         [UIValue("cats")] private List<object> Cats => _cats ??= new List<object>
         {
             new CatView("", "All", PickCat), new CatView("1", "Vibro", PickCat), new CatView("2", "Tech", PickCat),
@@ -72,7 +73,7 @@ namespace ChallengeBoard.UI
         private PickList? _list;
         private string? _note;
         private string _cat = "";
-        private bool _ready;
+        private bool _ready, _jumping;
         private Tab _tab;
         private int _page = 1, _playerPage = 1, _pickPage, _playerSeen;
 
@@ -367,6 +368,29 @@ namespace ChallengeBoard.UI
             _status.text = "Opened in your browser";
         }
 
+        private void PressPick(Pick pick)
+        {
+            if (_maps.Has(pick.Hash)) GoTo(pick); else GetMap(pick);
+        }
+
+        /// <summary>Opens the map in the song list on the picked difficulty, with its board beside it.</summary>
+        private async void GoTo(Pick pick)
+        {
+            if (_jumping) return;
+            _jumping = true;
+            try
+            {
+                await _jumper.Open(pick);
+                if (_ready) Switch(Tab.Board);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.Warn($"Could not open the map: {e}");
+                if (_ready) _status.text = e is BoardException ? e.Message : "Could not open that map. You can find it in Custom Levels.";
+            }
+            _jumping = false;
+        }
+
         private async void GetMap(Pick pick)
         {
             if (!_getting.Add(pick.Id)) return;
@@ -381,7 +405,7 @@ namespace ChallengeBoard.UI
             _getting.Remove(pick.Id);
             if (!_ready) return;
             Render();
-            _status.text = problem ?? $"Downloaded {Theme.Plain(pick.Name)}";
+            _status.text = problem ?? $"Downloaded {Theme.Plain(pick.Name)}. Press Go to map to open it.";
         }
     }
 }

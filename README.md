@@ -4,7 +4,7 @@ A Beat Saber leaderboard for challenge maps, ranked by [Challenge Saber](https:/
 
 **Website:** https://challenge-board.gagecorduckstreams.workers.dev
 
-- `mod/` is the PC mod (Beat Saber 1.40.8). It adds a board after BeatLeader and ScoreSaber, coloured to match your level, with profile pictures, level badges, score details, player rankings and a "What to pass" tab.
+- `mod/` is the PC mod (Beat Saber 1.40.8). It adds a board after BeatLeader and ScoreSaber, coloured to match your level, with profile pictures, level badges, score details, player rankings and a "What to pass" tab that can download a map and take you straight to it.
 - `website/` is the Cloudflare Worker behind both the site and the mod.
 
 ## Install the mod
