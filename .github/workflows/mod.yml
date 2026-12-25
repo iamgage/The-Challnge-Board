@@ -30,6 +30,9 @@ jobs:
       - name: Attach the zip to the release
         if: github.event_name == 'release'
         run: |
+          # the release can be missing for a moment if it was deleted and published again
+          for i in $(seq 12); do gh release view "$TAG" >/dev/null 2>&1 && break; echo "Waiting for release $TAG"; sleep 10; done
+          gh release view "$TAG" >/dev/null 2>&1 || { echo "::error::Release $TAG was deleted before the zip was ready. Publish it again and leave it up for a minute."; exit 1; }
           gh release upload "$TAG" "ChallengeBoard-$GAME.zip" --clobber
           gh release view "$TAG" --json assets -q '.assets[].name' | grep -Fx "ChallengeBoard-$GAME.zip"
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.event.release.tag_name }}' }
