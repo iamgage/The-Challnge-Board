@@ -1,52 +1,115 @@
 using System;
 using BeatSaberMarkupLanguage.Attributes;
-using HMUI;
+using BeatSaberMarkupLanguage.Components;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace ChallengeBoard.UI
 {
+    internal class CatView
+    {
+        [UIComponent("cat")] private readonly ClickableText _text = null!;
+        private readonly string _label;
+        private readonly Action<string> _onPick;
+        public string Id { get; }
+
+        public CatView(string id, string label, Action<string> onPick)
+        {
+            Id = id;
+            _label = label;
+            _onPick = onPick;
+        }
+
+        [UIAction("pick")] private void Pick() => _onPick(Id);
+
+        public void Show(bool on, Color accent)
+        {
+            _text.text = on ? $"<b>{_label}</b>" : _label;
+            _text.DefaultColor = on ? accent : Theme.Muted;
+        }
+    }
+
     internal class ScoreRowView
     {
         [UIObject("row")] private readonly GameObject _row = null!;
         [UIComponent("rank")] private readonly TextMeshProUGUI _rank = null!;
-        [UIComponent("level")] private readonly TextMeshProUGUI _level = null!;
-        [UIComponent("name")] private readonly TextMeshProUGUI _name = null!;
+        [UIComponent("face")] private readonly Image _face = null!;
+        [UIComponent("badge")] private readonly Image _badge = null!;
+        [UIComponent("name")] private readonly ClickableText _name = null!;
         [UIComponent("extra")] private readonly TextMeshProUGUI _extra = null!;
         [UIComponent("acc")] private readonly TextMeshProUGUI _acc = null!;
+        private readonly Pictures _pictures;
+        private readonly Action<ScoreRow?, PlayerRow?> _onOpen;
+        private PictureSlot? _faceSlot, _badgeSlot;
+        private ScoreRow? _score;
+        private PlayerRow? _player;
+
+        public ScoreRowView(Pictures pictures, Action<ScoreRow?, PlayerRow?> onOpen)
+        {
+            _pictures = pictures;
+            _onOpen = onOpen;
+        }
+
+        [UIAction("open")] private void Open() => _onOpen(_score, _player);
 
         public void Hide() => _row.SetActive(false);
 
-        public void Show(ScoreRow s, bool mine, Color accent)
+        private void Base(int id, int? level, bool mine, Color accent)
         {
             _row.SetActive(true);
-            var bg = _row.GetComponent<ImageView>();
-            if (bg != null) bg.color = mine ? new Color(accent.r, accent.g, accent.b, 0.55f) : new Color(0f, 0f, 0f, 0.45f);
+            Theme.Paint(_row, mine ? Color.Lerp(Color.black, accent, 0.45f) : new Color(0.04f, 0.04f, 0.06f), mine ? 0.9f : 0.65f);
+            (_faceSlot ??= new PictureSlot(_face)).Show(_pictures.Face(id));
+            (_badgeSlot ??= new PictureSlot(_badge)).Show(level is > 0 ? _pictures.Badge(level.Value) : null);
+            _rank.color = _acc.color = Color.white;
+            _extra.color = mine ? new Color(0.88f, 0.9f, 0.95f) : Theme.Muted;
+        }
+
+        public void Show(ScoreRow s, bool mine, Color accent)
+        {
+            _score = s;
+            _player = null;
+            Base(s.Id, s.Lvl, mine, accent);
             var pass = s.Status == "pass";
-            _rank.text = pass ? s.Rank.ToString() : "-";
-            _level.text = s.Lvl == null ? "" : $"<b>{s.Lvl}</b>";
-            _level.color = Theme.Text(Theme.Parse(s.Color));
-            _name.text = Theme.Plain(s.Name) + (s.Status == "pending" ? " <size=75%>in review</size>" : pass ? "" : " <size=75%>no pass</size>");
-            _name.color = pass ? Color.white : Theme.Muted;
-            _extra.text = (s.Mods.Length > 0 ? s.Mods + "  " : "") + (s.Fc ? "FC" : s.Miss + "x");
-            _extra.color = Theme.Muted;
+            _rank.text = pass && s.Rank > 0 ? s.Rank.ToString() : "-";
+            _name.text = Theme.Plain(s.Name) + (s.Cheese ? " <size=75%><color=#ffb454>cheesed</color></size>" : s.Status == "pending" ? " <size=75%>in review</size>" : pass ? "" : " <size=75%>no pass</size>");
+            _name.DefaultColor = pass || mine ? Color.white : Theme.Muted;
+            _extra.text = (s.Mods.Length > 0 ? s.Mods + "  " : "") + (s.Fc ? "<color=#ffd75e>FC</color>" : s.Miss + " miss");
             _acc.text = s.Acc == null ? s.Score.ToString("N0") : s.Acc.Value.ToString("F2") + "%";
+        }
+
+        public void Show(PlayerRow p, bool mine, Color accent)
+        {
+            _score = null;
+            _player = p;
+            Base(p.Id, p.Lvl, mine, accent);
+            _rank.text = p.Rank.ToString();
+            _name.text = Theme.Plain(p.Name);
+            _name.DefaultColor = Color.white;
+            _extra.text = $"{p.Passes:N0} passes";
+            _acc.text = $"{p.Points:N0}";
         }
     }
 
     internal class PickRowView
     {
         [UIObject("row")] private readonly GameObject _row = null!;
-        [UIComponent("level")] private readonly TextMeshProUGUI _level = null!;
+        [UIComponent("cover")] private readonly Image _cover = null!;
+        [UIComponent("badge")] private readonly Image _badge = null!;
         [UIComponent("name")] private readonly TextMeshProUGUI _name = null!;
         [UIComponent("why")] private readonly TextMeshProUGUI _why = null!;
         [UIComponent("chance")] private readonly TextMeshProUGUI _chance = null!;
         [UIComponent("get")] private readonly Button _get = null!;
+        private readonly Pictures _pictures;
         private readonly Action<Pick> _onGet;
+        private PictureSlot? _coverSlot, _badgeSlot;
         private Pick? _pick;
 
-        public PickRowView(Action<Pick> onGet) => _onGet = onGet;
+        public PickRowView(Pictures pictures, Action<Pick> onGet)
+        {
+            _pictures = pictures;
+            _onGet = onGet;
+        }
 
         [UIAction("get")] private void Get() { if (_pick != null) _onGet(_pick); }
 
@@ -56,11 +119,10 @@ namespace ChallengeBoard.UI
         {
             _pick = p;
             _row.SetActive(true);
-            var bg = _row.GetComponent<ImageView>();
-            if (bg != null) bg.color = new Color(0f, 0f, 0f, 0.45f);
-            _level.text = $"<b>{p.Lvl}</b>";
-            _level.color = Theme.Text(Theme.Parse(p.Color));
-            _name.text = Theme.Plain(p.Name) + $"  <size=80%><color=#9aa3ba>{(p.Diff == "ExpertPlus" ? "Expert+" : p.Diff)}, {string.Join("/", p.Cats)}</color></size>";
+            Theme.Paint(_row, new Color(0.04f, 0.04f, 0.06f), 0.65f);
+            (_coverSlot ??= new PictureSlot(_cover)).Show(_pictures.Cover(p.Hash));
+            (_badgeSlot ??= new PictureSlot(_badge)).Show(p.Lvl is > 0 ? _pictures.Badge(p.Lvl.Value) : null);
+            _name.text = $"{Theme.Plain(p.Name)}  <size=75%><color=#9aa3ba>{Theme.Diff(p.Diff)}, {string.Join("/", p.Cats)}</color></size>";
             _why.text = Theme.Plain(p.Why);
             _why.color = new Color(0.8f, 0.83f, 0.9f);
             _chance.text = $"~{p.Chance}% chance";

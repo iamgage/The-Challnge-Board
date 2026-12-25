@@ -5,18 +5,20 @@ using UnityEngine;
 
 namespace ChallengeBoard
 {
-    /// <summary>Who is playing. Uses the BeatLeader sign-in if there is one, otherwise the Steam/Meta account the game runs on.</summary>
+    /// <summary>Who is playing. Taken from the Steam or Meta account the game runs on, so there is nothing to sign in to.</summary>
     internal class Session
     {
+        private const int Tries = 6;
+
         private readonly BoardApi _api;
         private readonly Settings _settings;
         private readonly IPlatformUserModel _platform;
-        private DateTime _loadedAt;
+        private DateTime _loadedAt, _levelUpAt;
         private Task? _loading;
 
         public PlayerInfo? Player { get; private set; }
         public string? Problem { get; private set; }
-        public bool SignedIn { get; private set; }
+        public bool LevelUp => DateTime.UtcNow - _levelUpAt < TimeSpan.FromMinutes(2);
         public event Action? Changed;
 
         public Session(BoardApi api, Settings settings, IPlatformUserModel platform)
@@ -35,28 +37,31 @@ namespace ChallengeBoard
             return _loading = Load();
         }
 
+        /// <summary>Runs when the game starts. The platform or the network may not be ready yet, so it tries a few times.</summary>
+        public async Task Start()
+        {
+            for (var i = 0; i < Tries && Player == null; i++)
+            {
+                if (i > 0) await Task.Delay(TimeSpan.FromSeconds(5 * i));
+                await Refresh();
+            }
+        }
+
         private async Task Load()
         {
             try
             {
-                SignedIn = false;
-                PlayerInfo? player = null;
-                if (_settings.Token.Length > 0)
+                var id = Player?.Id ?? 0;
+                if (id == 0)
                 {
-                    var me = await _api.Me(_settings.Token, CancellationToken.None);
-                    if (me.SignedIn) { SignedIn = true; player = me.Player; }
-                    else _settings.Token = "";
+                    var user = await _platform.GetUserInfo(CancellationToken.None);
+                    if (string.IsNullOrEmpty(user?.platformUserId)) throw new BoardException("The game has not said who you are yet");
+                    id = (await _api.Resolve(user!.platformUserId, CancellationToken.None)).Id;
                 }
-                if (player == null)
-                {
-                    var id = Player?.Id ?? 0;
-                    if (id == 0)
-                    {
-                        var user = await _platform.GetUserInfo(CancellationToken.None);
-                        id = (await _api.Resolve(user.platformUserId, CancellationToken.None)).Id;
-                    }
-                    player = await _api.Player(id, CancellationToken.None);
-                }
+                var player = await _api.Player(id, CancellationToken.None);
+                var level = player.Lvl ?? 0;
+                if (_settings.LastLevel > 0 && level > _settings.LastLevel) _levelUpAt = DateTime.UtcNow;
+                if (level > 0 && level != _settings.LastLevel) _settings.LastLevel = level;
                 Player = player;
                 Problem = null;
                 _loadedAt = DateTime.UtcNow;
@@ -67,25 +72,6 @@ namespace ChallengeBoard
                 Plugin.Log.Warn($"Could not load your profile: {e.Message}");
             }
             Changed?.Invoke();
-        }
-
-        /// <summary>Opens the browser, shows a code, and waits for it to be approved there.</summary>
-        public async Task<bool> SignIn(Action<string> status, CancellationToken ct)
-        {
-            var device = await _api.StartDevice(ct);
-            Application.OpenURL(device.Url);
-            status($"Approve code <b>{device.Code}</b> in your browser");
-            for (var i = 0; i < 190; i++)
-            {
-                await Task.Delay(3000, ct);
-                Me me;
-                try { me = await _api.Me(device.Token, ct); } catch (Exception e) when (e is BoardException || e is System.Net.Http.HttpRequestException) { continue; }
-                if (!me.SignedIn) continue;
-                _settings.Token = device.Token;
-                await Refresh(true);
-                return true;
-            }
-            return false;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using ChallengeBoard.UI;
 using HMUI;
 using LeaderboardCore.Interfaces;
@@ -8,13 +9,14 @@ using Zenject;
 
 namespace ChallengeBoard
 {
-    /// <summary>Adds the board to the leaderboard switcher, beside BeatLeader and ScoreSaber.</summary>
+    /// <summary>Adds the board to the leaderboard switcher, after BeatLeader and ScoreSaber.</summary>
     internal class ChallengeLeaderboard : CustomLeaderboard, IInitializable, IDisposable, INotifyLeaderboardSet
     {
         private readonly CustomLeaderboardManager _manager;
         private readonly BoardView _board;
         private readonly PanelView _panel;
         private readonly Session _session;
+        private bool _gone;
 
         public ChallengeLeaderboard(CustomLeaderboardManager manager, BoardView board, PanelView panel, Session session)
         {
@@ -29,13 +31,21 @@ namespace ChallengeBoard
 
         public void Initialize()
         {
-            _manager.Register(this);
             _board.MapLoaded += _panel.ShowMap;
-            _ = _session.Refresh();
+            _ = _session.Start();
+            Join();
+        }
+
+        /// <summary>The switcher lists boards in the order they join, so let every other mod go first.</summary>
+        private async void Join()
+        {
+            await Task.Delay(300);
+            if (!_gone) _manager.Register(this);
         }
 
         public void Dispose()
         {
+            _gone = true;
             _board.MapLoaded -= _panel.ShowMap;
             _manager.Unregister(this);
         }

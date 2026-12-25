@@ -1,43 +1,68 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:schemaLocation='https://monkeymanboy.github.io/BSML-Docs/ https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
-  <vertical horizontal-fit='PreferredSize' vertical-fit='PreferredSize' pref-width='96' pref-height='70' spacing='0.6' child-expand-height='false' child-control-height='true' pad-top='1'>
-    <horizontal pref-height='7' spacing='2' child-expand-width='false'>
-      <button id='tab-board' text='Leaderboard' on-click='show-board' pref-width='34' pref-height='7' font-size='3.4' />
-      <button id='tab-next' text='What to pass' on-click='show-next' pref-width='34' pref-height='7' font-size='3.4' />
-      <button id='sign-in' text='Sign in' on-click='sign-in' pref-width='20' pref-height='7' font-size='3.2' hover-hint='Sign in with BeatLeader in your browser' />
+  <vertical horizontal-fit='PreferredSize' vertical-fit='PreferredSize' pref-width='84' pref-height='62' anchor-pos-y='2' spacing='0.5' child-expand-height='false' child-control-height='true' child-align='UpperCenter'>
+    <horizontal pref-height='5' pref-width='84' spacing='1.5' child-expand-width='false'>
+      <horizontal pref-width='17'><clickable-text id='tab-board' text='Leaderboard' on-click='show-board' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='12'><clickable-text id='tab-players' text='Players' on-click='show-players' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='19'><clickable-text id='tab-next' text='What to pass' on-click='show-next' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='8'><clickable-text id='prev' text='Prev' on-click='prev' font-size='3.4' align='Right' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='12'><text id='page' text='' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='8'><clickable-text id='more' text='Next' on-click='more' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
     </horizontal>
-    <horizontal pref-height='4' pref-width='92'>
-      <text id='status' text='Pick a map' font-size='3' align='Center' />
+    <horizontal pref-height='3.8' pref-width='84' spacing='1.5' child-expand-width='false'>
+      <horizontal pref-width='54'><text id='status' text='Pick a map' font-size='2.9' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='14'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' hover-hint='Jump to your own score' /></horizontal>
+      <horizontal pref-width='12'><clickable-text id='refresh' text='Refresh' on-click='refresh' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
     </horizontal>
-    <vertical id='board' pref-width='92' spacing='0.3' child-expand-height='false' child-control-height='true'>
+    <horizontal id='filters' active='false' pref-height='3.8' pref-width='84' spacing='1' child-expand-width='false'>
+      <macro.for-each hosts='cats'>
+        <horizontal pref-width='13'><clickable-text id='cat' text='' on-click='pick' font-size='2.9' align='Left' word-wrapping='false' /></horizontal>
+      </macro.for-each>
+    </horizontal>
+    <vertical id='board' pref-width='84' spacing='0.25' child-expand-height='false' child-control-height='true'>
       <macro.for-each hosts='rows'>
-        <horizontal id='row' bg='round-rect-panel' pref-width='92' pref-height='4.9' pad-left='1' pad-right='2' spacing='1' child-expand-width='false'>
-          <horizontal pref-width='7'><text id='rank' text='' font-size='3.2' align='Right' /></horizontal>
-          <horizontal pref-width='9'><text id='level' text='' font-size='3.2' align='Center' /></horizontal>
-          <horizontal pref-width='40'><text id='name' text='' font-size='3.3' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
-          <horizontal pref-width='14'><text id='extra' text='' font-size='2.7' align='Right' /></horizontal>
-          <horizontal pref-width='15'><text id='acc' text='' font-size='3.4' align='Right' /></horizontal>
+        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='4.4' pad-left='1' pad-right='2' spacing='1' child-expand-width='false'>
+          <horizontal pref-width='7'><text id='rank' text='' font-size='3' align='Right' word-wrapping='false' /></horizontal>
+          <image id='face' pref-width='4' pref-height='4' preserve-aspect='true' />
+          <image id='badge' pref-width='4.4' pref-height='4.4' preserve-aspect='true' />
+          <horizontal pref-width='34'><clickable-text id='name' text='' on-click='open' font-size='3.2' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
+          <horizontal pref-width='15'><text id='extra' text='' font-size='2.6' align='Right' word-wrapping='false' /></horizontal>
+          <horizontal pref-width='12'><text id='acc' text='' font-size='3.2' align='Right' word-wrapping='false' /></horizontal>
         </horizontal>
       </macro.for-each>
     </vertical>
-    <vertical id='next' active='false' pref-width='92' spacing='0.5' child-expand-height='false' child-control-height='true'>
+    <vertical id='next' active='false' pref-width='84' spacing='0.4' child-expand-height='false' child-control-height='true'>
       <macro.for-each hosts='picks'>
-        <horizontal id='row' bg='round-rect-panel' pref-width='92' pref-height='11.6' pad-left='2' pad-right='2' spacing='2' child-expand-width='false'>
-          <horizontal pref-width='11'><text id='level' text='' font-size='5.4' align='Center' /></horizontal>
-          <vertical pref-width='56' child-expand-height='false' child-control-height='true'>
-            <text id='name' text='' font-size='3.4' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
-            <text id='why' text='' font-size='2.6' align='Left' word-wrapping='true' />
+        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='11' pad-left='1' pad-right='2' spacing='1.2' child-expand-width='false'>
+          <image id='cover' pref-width='9.5' pref-height='9.5' preserve-aspect='true' />
+          <image id='badge' pref-width='7.5' pref-height='7.5' preserve-aspect='true' />
+          <vertical pref-width='44' child-expand-height='false' child-control-height='true' child-align='MiddleLeft'>
+            <text id='name' text='' font-size='3.3' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
+            <text id='why' text='' font-size='2.4' align='Left' word-wrapping='true' />
           </vertical>
-          <vertical pref-width='17' child-expand-height='false' child-control-height='true'>
-            <text id='chance' text='' font-size='2.7' align='Center' />
-            <button id='get' text='Get map' on-click='get' pref-width='17' pref-height='6' font-size='3' />
+          <vertical pref-width='16' child-expand-height='false' child-control-height='true' child-align='MiddleCenter'>
+            <text id='chance' text='' font-size='2.6' align='Center' word-wrapping='false' />
+            <button id='get' text='Get map' on-click='get' pref-width='16' pref-height='6' font-size='3' />
           </vertical>
         </horizontal>
       </macro.for-each>
     </vertical>
-    <horizontal pref-height='6' spacing='2' child-expand-width='false'>
-      <button id='prev' text='Previous' on-click='prev' pref-width='22' pref-height='6' font-size='3' />
-      <horizontal pref-width='22'><text id='page' text='' font-size='3' align='Center' /></horizontal>
-      <button id='more' text='Next' on-click='more' pref-width='22' pref-height='6' font-size='3' />
-    </horizontal>
   </vertical>
+  <modal id='detail' show-event='show-detail' hide-event='hide-detail' click-off-closes='true' move-to-center='true' size-delta-x='72' size-delta-y='44'>
+    <vertical pref-width='68' pref-height='40' spacing='1' child-expand-height='false' child-control-height='true' child-align='UpperCenter'>
+      <horizontal pref-height='12' spacing='2' child-expand-width='false'>
+        <image id='d-face' pref-width='11' pref-height='11' preserve-aspect='true' />
+        <image id='d-badge' pref-width='11' pref-height='11' preserve-aspect='true' />
+        <vertical pref-width='42' child-expand-height='false' child-align='MiddleLeft'>
+          <text id='d-name' text='' font-size='4.6' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
+          <text id='d-sub' text='' font-size='3' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
+        </vertical>
+      </horizontal>
+      <horizontal pref-width='66' pref-height='17'><text id='d-lines' text='' font-size='3.2' align='TopLeft' /></horizontal>
+      <horizontal pref-height='7' spacing='2' child-expand-width='false'>
+        <button id='d-replay' text='Replay' on-click='replay' pref-width='20' pref-height='7' font-size='3.2' hover-hint='Opens the replay in your browser' />
+        <button id='d-profile' text='Profile' on-click='profile' pref-width='20' pref-height='7' font-size='3.2' hover-hint='Opens the profile in your browser' />
+        <button text='Close' click-event='hide-detail' pref-width='20' pref-height='7' font-size='3.2' />
+      </horizontal>
+    </vertical>
+  </modal>
 </bg>

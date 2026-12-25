@@ -3,7 +3,7 @@
   "id": "ChallengeBoard",
   "name": "The Challenge Board",
   "author": "gagecorduck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A leaderboard for Challenge Saber maps in your own level colour, with picks for what to pass next.",
   "gameVersion": "1.40.8",
   "dependsOn": {
@@ -13,5 +13,6 @@
     "SongCore": "^3.15.0",
     "LeaderboardCore": "^1.6.0"
   },
+  "loadAfter": ["BeatLeader", "ScoreSaber"],
   "links": { "project-source": "https://github.com/iamgage/The-Challnge-Board" }
 }

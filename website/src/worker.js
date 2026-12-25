@@ -218,16 +218,27 @@ async function mapBoard(env, m, page, size) {
   const L = await levels(env);
   const r = await gs('/contexts/' + CTX + '/points/' + POINT + '/ranked-maps/' + m.id + '/leaderboard?sortBy=Points&order=Desc&pageSize=' + size + '&page=' + page, 60);
   if (!r) return { page: 1, pages: 1, total: 0, rows: [] };
-  const lv = await env.DB.prepare('SELECT id,lvl FROM players WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(r.data.map(x => x.player.id))).all();
+  return { page, pages: Math.max(1, r.totalPages), total: r.totalCount, rows: await boardRows(env, m, r.data, (page - 1) * size) };
+}
+async function boardRows(env, m, data, from) {
+  const L = await levels(env);
+  const lv = await env.DB.prepare('SELECT id,lvl FROM players WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(data.map(x => x.player.id))).all();
   const by = Object.fromEntries(lv.results.map(x => [x.id, x.lvl]));
-  return { page, pages: Math.max(1, r.totalPages), total: r.totalCount, rows: r.data.map((x, i) => {
+  return data.map((x, i) => {
     const s = x.rankedScore, l = by[x.player.id], pass = s.type === 'Valid' || s.type === 'Accepted';
     const cut = perHit(s.effectiveScore, m.max_score, (s.score.missedNotes || 0) + (s.score.badCuts || 0), m.notes);
-    return { rank: s.rank || (page - 1) * size + i + 1, id: x.player.id, name: x.player.playerInfo.username, avatar: x.player.playerInfo.avatarUrl, country: x.player.playerInfo.country,
+    return { rank: s.rank || from + i + 1, id: x.player.id, name: x.player.playerInfo.username, avatar: x.player.playerInfo.avatarUrl, country: x.player.playerInfo.country,
       lvl: l == null ? null : l, color: l == null ? '#8b93a7' : colorOf(L, l), score: s.effectiveScore, acc: m.max_score ? s.effectiveScore / m.max_score * 100 : null, fc: s.score.isFullCombo,
       miss: (s.score.missedNotes || 0) + (s.score.badCuts || 0), mods: String(s.score.modifiers || '').split(', ').map(k => MODS[k]).filter(Boolean).join(' '),
-      cheese: pass && cut != null && cut < CHEESE, cut: cut == null ? null : Math.round(cut), status: pass ? 'pass' : s.type === 'Pending' ? 'pending' : 'invalid', at: Math.floor(Date.parse(s.score.setAt) / 1000), src: s.score.type };
-  }) };
+      cheese: pass && cut != null && cut < CHEESE, cut: cut == null ? null : Math.round(cut), status: pass ? 'pass' : s.type === 'Pending' ? 'pending' : 'invalid', at: Math.floor(Date.parse(s.score.setAt) / 1000), src: s.score.type,
+      bl: s.score.beatLeaderScoreId ? String(s.score.beatLeaderScoreId) : null };
+  });
+}
+async function myScore(env, m, id) { // one player's own score on a map, for the in-game panel
+  const [g, p] = await Promise.all([gs('/ranked-maps/' + m.id + '/with-scores/' + id, 30), env.DB.prepare('SELECT * FROM players WHERE id=?').bind(id).first()]);
+  const s = g && p && (g.rankedScores.find(x => x.isSelected && x.pointId === POINT) || g.rankedScores[0]); if (!s) return null;
+  const row = (await boardRows(env, m, [{ rankedScore: s, player: { id: p.id, playerInfo: { username: p.name, avatarUrl: p.avatar, country: p.country } } }], 0))[0];
+  return { ...row, rank: s.rank || 0 };
 }
 const getMap = async (env, id) => { const m = await env.DB.prepare('SELECT * FROM maps WHERE id=?').bind(id).first(); if (!m) throw new Err(404, 'That map is not ranked'); return m; };
 
@@ -326,18 +337,27 @@ async function meOut(env, s) {
   return { signedIn: true, oauth: true, bl: s.bl, name: s.name, ss: s.ss, player: s.gs ? await getPlayer(env, s.gs) : null };
 }
 
-/* ---------- level badges: GuildSaber's own pictures, shrunk once and kept ---------- */
-async function badge(env, order) {
+/* ---------- pictures: shrunk once with Cloudflare Images and kept ---------- */
+// GuildSaber's own level badges. The site takes webp; Unity can't read that, so the mod asks for ?png
+async function badge(env, order, png) {
   const l = (await levels(env)).list.find(x => x.order === order); if (!l) throw new Err(404, 'No such level');
-  const src = 'https://cdn-dev.guildsaber.com/levels/' + l.id + '/cover.png', key = 'img:' + l.id, row = await kvGet(env, key);
-  let data = row && JSON.parse(row.v);
+  return picture(env, (png ? 'png:' : 'img:') + l.id, 'https://cdn-dev.guildsaber.com/levels/' + l.id + '/cover.png', { width: 192, height: 192, fit: 'contain' }, png ? 'image/png' : 'image/webp');
+}
+async function pfp(env, id) {
+  const p = await env.DB.prepare('SELECT avatar FROM players WHERE id=?').bind(id).first();
+  if (!p || !/^https:\/\//.test(p.avatar || '')) throw new Err(404, 'No picture');
+  return picture(env, 'pfp:' + id, p.avatar, { width: 96, height: 96, fit: 'cover' }, 'image/jpeg');
+}
+async function picture(env, key, src, size, type) {
+  const row = await kvGet(env, key), old = row && JSON.parse(row.v);
+  let data = typeof old === 'string' ? old : old && old.src === src ? old.data : null;
   if (!data) try {
-    const o = await fetch(src); if (!o.ok) throw new Error('cover ' + o.status);
-    const out = (await env.IMAGES.input(o.body).transform({ width: 192, height: 192, fit: 'contain' }).output({ format: 'image/webp', quality: 88 })).response();
+    const o = await fetch(src); if (!o.ok) throw new Error('source ' + o.status);
+    const out = (await env.IMAGES.input(o.body).transform(size).output({ format: type, ...(type === 'image/png' ? {} : { quality: 85 }) })).response();
     const u = new Uint8Array(await out.arrayBuffer()); data = btoa(Array.from(u, c => String.fromCharCode(c)).join(''));
-    await kvSet(env, key, data);
-  } catch (e) { console.log('badge ' + order + ': ' + e.message); return Response.redirect(src, 302); }
-  return new Response(Uint8Array.from(atob(data), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' } });
+    await kvSet(env, key, { src, data });
+  } catch (e) { console.log(key + ': ' + e.message); return Response.redirect(src, 302); }
+  return new Response(Uint8Array.from(atob(data), c => c.charCodeAt(0)), { headers: { 'content-type': type, 'cache-control': 'public, max-age=' + (key[1] === 'f' ? 86400 : 604800), 'x-content-type-options': 'nosniff' } });
 }
 
 /* ---------- router ---------- */
@@ -378,7 +398,7 @@ async function api(req, url, env) {
   if (p === '/resolve') return json({ id: await resolveBL(env, q.get('bl')) }, 300);
   if (p === '/status') { const [a, b, c, d] = await env.DB.batch(['SELECT COUNT(*) c FROM maps', 'SELECT COUNT(*) c FROM players', 'SELECT COUNT(*) c FROM players WHERE lvl IS NOT NULL', "SELECT v FROM kv WHERE k='sync'"].map(x => env.DB.prepare(x))); return json({ maps: a.results[0].c, players: b.results[0].c, levelled: c.results[0].c, sync: d.results[0] ? JSON.parse(d.results[0].v) : null, signIn: oauthReady(env), ai: !!env.AI }); }
   if (p === '/players') {
-    const L = await levels(env), page = int(q.get('page'), 1, 1, 9999), size = 25, w = ['lvl IS NOT NULL'], b = [];
+    const L = await levels(env), page = int(q.get('page'), 1, 1, 9999), size = int(q.get('size'), 25, 5, 25), w = ['lvl IS NOT NULL'], b = [];
     const cat = CATS[q.get('cat')] ? q.get('cat') : '', col = cat ? "COALESCE(json_extract(cats,'$.\"" + cat + "\"'),0)" : 'lvl';
     if (q.get('level')) { w.push(col + '=?'); b.push(int(q.get('level'), 1, 0, 999)); }
     const s = (q.get('q') || '').trim().slice(0, 40); if (s) { w.push("name LIKE ? ESCAPE '\\'"); b.push('%' + s.replace(/[\\%_]/g, '\\$&') + '%'); }
@@ -405,7 +425,9 @@ async function api(req, url, env) {
   if (p === '/mod/map') { // one call for the in-game panel
     const v = await env.DB.prepare('SELECT m.* FROM ver v JOIN maps m ON m.id=v.map_id WHERE v.hash=? AND v.mode=? AND v.diff=?').bind(String(q.get('hash') || '').toLowerCase(), q.get('mode') || 'Standard', q.get('diff') || '').first();
     if (!v) return json({ ranked: false }, 60);
-    return json({ ranked: true, map: mapOut(v, await levels(env)), board: await mapBoard(env, v, int(q.get('page'), 1, 1, 9999), 10) }, 20);
+    const me = int(q.get('me'), 0, 0, 999999999);
+    const [board, mine] = await Promise.all([mapBoard(env, v, int(q.get('page'), 1, 1, 9999), 10), me ? myScore(env, v, me).catch(e => { console.log('mine: ' + e.message); return null; }) : null]);
+    return json({ ranked: true, map: mapOut(v, await levels(env)), board, mine }, 20);
   }
   if ((m = p.match(/^\/level\/(\d{1,6})\/playlist$/))) {
     const r = await gs('/levels/' + m[1] + '/playlist', 600); if (!r) throw new Err(404, 'No playlist for that level');
@@ -432,7 +454,9 @@ export default {
       if (url.pathname === '/api/me' || url.pathname === '/api/status') ctx.waitUntil(tick(env, 45).catch(e => console.log('tick: ' + e.message)));
       if (url.pathname.startsWith('/api/')) return await api(req, url, env);
       const b = url.pathname.match(/^\/badge\/(\d{1,3})$/);
-      if (b) return await badge(env, +b[1]);
+      if (b) return await badge(env, +b[1], url.searchParams.has('png'));
+      const face = url.pathname.match(/^\/pfp\/(\d{1,9})$/);
+      if (face) return await pfp(env, +face[1]);
       if (url.pathname === '/auth/login') return await login(url, env);
       if (url.pathname === '/auth/callback') return await callback(req, url, env);
       if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);

@@ -13,8 +13,8 @@ namespace ChallengeBoard
     internal class Settings
     {
         public virtual string Server { get; set; } = "https://challenge-board.gagecorduckstreams.workers.dev";
-        /// <summary>Set when you sign in with BeatLeader. Keep this file private.</summary>
-        public virtual string Token { get; set; } = "";
+        /// <summary>The level you had last time, so the mod can tell when you level up.</summary>
+        public virtual int LastLevel { get; set; }
     }
 
     [Plugin(RuntimeOptions.SingleStartInit), NoEnableDisable]
@@ -33,6 +33,7 @@ namespace ChallengeBoard
                 c.BindInterfacesAndSelfTo<BoardApi>().AsSingle();
                 c.Bind<Session>().AsSingle();
                 c.Bind<MapInstaller>().AsSingle();
+                c.BindInterfacesAndSelfTo<Pictures>().AsSingle();
             });
             zenjector.Install(Location.Menu, c =>
             {

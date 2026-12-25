@@ -1,3 +1,4 @@
+using BeatSaberMarkupLanguage.Components;
 using UnityEngine;
 
 namespace ChallengeBoard.UI
@@ -10,11 +11,19 @@ namespace ChallengeBoard.UI
 
         private static float Light(Color c) => 0.2126f * c.linear.r + 0.7152f * c.linear.g + 0.0722f * c.linear.b;
 
-        /// <summary>Dark or white text, whichever reads better on the colour.</summary>
-        public static Color Ink(Color background) => Light(background) > 0.2f ? new Color(0.06f, 0.07f, 0.11f) : Color.white;
-
         /// <summary>Lifts very dark level colours so they stay readable as text.</summary>
         public static Color Text(Color c) => Light(c) < 0.18f ? Color.Lerp(c, Color.white, 0.4f) : c;
+
+        /// <summary>Paints a rounded background. The game's own gradient has to be switched off first or the colour does not show.</summary>
+        public static void Paint(GameObject target, Color color, float alpha)
+        {
+            var bg = target.GetComponent<Backgroundable>();
+            if (bg == null || bg.Background == null) return;
+            bg.ApplyColor(color);
+            bg.ApplyAlpha(alpha);
+        }
+
+        public static string Diff(string diff) => diff == "ExpertPlus" ? "Expert+" : diff;
 
         /// <summary>Player and song names are typed by other people, so stop them from adding text formatting.</summary>
         public static string Plain(string s) => s.Replace("<", "<\u200B");
