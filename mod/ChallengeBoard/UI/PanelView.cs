@@ -64,7 +64,7 @@ namespace ChallengeBoard.UI
             var p = _session.Player;
             _faceSlot.Show(p == null ? null : _pictures.Face(p.Id));
             _badgeSlot.Show(p?.Lvl == null ? null : _pictures.Badge(p.Lvl.Value));
-            _you.text = p == null ? "The Challenge Board" : Theme.Plain(p.Name);
+            _you.text = p == null ? "The Challenge Board" : Theme.Plain(Theme.Short(p.Name, 20));
             _youSub.text = p == null ? _session.Problem ?? "Finding your account"
                 : _session.LevelUp ? $"<b>Level up! You are now Lvl {p.Lvl}</b>"
                 : p.Next == null ? $"#{p.Rank}, top level reached" : $"#{p.Rank}, one pass from {Theme.Plain(p.Next.Name)}";

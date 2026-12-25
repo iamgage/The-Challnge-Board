@@ -31,7 +31,7 @@ namespace ChallengeBoard
         public BoardApi(Settings settings)
         {
             _settings = settings;
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.4.0");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.4.1");
         }
 
         public string Site => _settings.Server.TrimEnd('/');

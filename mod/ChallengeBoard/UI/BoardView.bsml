@@ -6,12 +6,12 @@
       <horizontal pref-width='19'><clickable-text id='tab-next' text='What to pass' on-click='show-next' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
       <horizontal pref-width='4'><clickable-text id='prev' text='&lt;' on-click='prev' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Previous page' /></horizontal>
       <macro.for-each hosts='pages'>
-        <horizontal pref-width='4'><clickable-text id='number' text='' on-click='go' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
+        <horizontal id='slot' pref-width='4'><clickable-text id='number' text='' on-click='go' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
       </macro.for-each>
       <horizontal pref-width='4'><clickable-text id='more' text='&gt;' on-click='more' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Next page' /></horizontal>
     </horizontal>
     <horizontal pref-height='3.8' pref-width='84' spacing='1.5' child-expand-width='false'>
-      <horizontal pref-width='54'><text id='status' text='Pick a map' font-size='2.9' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='54'><text id='status' text='Pick a map' font-size='2.7' align='Left' word-wrapping='false' /></horizontal>
       <horizontal pref-width='14'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
       <horizontal pref-width='12'><clickable-text id='refresh' text='Refresh' on-click='refresh' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
     </horizontal>
@@ -26,7 +26,7 @@
           <horizontal pref-width='7'><text id='rank' text='' font-size='3' align='Right' word-wrapping='false' /></horizontal>
           <image id='face' pref-width='4' pref-height='4' preserve-aspect='true' />
           <image id='badge' pref-width='4.4' pref-height='4.4' preserve-aspect='true' />
-          <horizontal pref-width='34'><clickable-text id='name' text='' on-click='open' font-size='3.2' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
+          <horizontal pref-width='34'><clickable-text id='name' text='' on-click='open' font-size='3.2' align='Left' word-wrapping='false' /></horizontal>
           <horizontal pref-width='15'><text id='extra' text='' font-size='2.6' align='Right' word-wrapping='false' /></horizontal>
           <horizontal pref-width='12'><text id='acc' text='' font-size='3.2' align='Right' word-wrapping='false' /></horizontal>
         </horizontal>
@@ -34,12 +34,13 @@
     </vertical>
     <vertical id='next' active='false' pref-width='84' spacing='0.4' child-expand-height='false' child-control-height='true'>
       <macro.for-each hosts='picks'>
-        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='11' pad-left='1' pad-right='2' spacing='1.2' child-expand-width='false'>
+        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='12.6' pad-left='1' pad-right='2' spacing='1.2' child-expand-width='false'>
           <image id='cover' pref-width='9.5' pref-height='9.5' preserve-aspect='true' />
           <image id='badge' pref-width='7.5' pref-height='7.5' preserve-aspect='true' />
           <vertical pref-width='44' child-expand-height='false' child-control-height='true' child-align='MiddleLeft'>
-            <text id='name' text='' font-size='3.3' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
-            <text id='why' text='' font-size='2.4' align='Left' word-wrapping='true' />
+            <text id='name' text='' font-size='3.3' align='Left' word-wrapping='false' />
+            <text id='about' text='' font-size='2.5' align='Left' word-wrapping='false' />
+            <text id='why' text='' font-size='2.3' align='Left' word-wrapping='true' />
           </vertical>
           <vertical pref-width='16' child-expand-height='false' child-control-height='true' child-align='MiddleCenter'>
             <horizontal pref-width='16' pref-height='3.6' spacing='0.5' child-expand-width='false'>
@@ -58,8 +59,8 @@
         <image id='d-face' pref-width='11' pref-height='11' preserve-aspect='true' />
         <image id='d-badge' pref-width='11' pref-height='11' preserve-aspect='true' />
         <vertical pref-width='42' child-expand-height='false' child-align='MiddleLeft'>
-          <text id='d-name' text='' font-size='4.6' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
-          <text id='d-sub' text='' font-size='3' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
+          <text id='d-name' text='' font-size='4.6' align='Left' word-wrapping='false' />
+          <text id='d-sub' text='' font-size='3' align='Left' word-wrapping='false' />
         </vertical>
       </horizontal>
       <horizontal pref-width='66' pref-height='17'><text id='d-lines' text='' font-size='3.2' align='TopLeft' /></horizontal>

@@ -25,13 +25,14 @@ namespace ChallengeBoard.UI
 
         public void Show(bool on, Color accent)
         {
-            _text.text = on ? $"<b>{_label}</b>" : _label;
+            Theme.Put(_text, on ? $"<b>{_label}</b>" : _label);
             _text.DefaultColor = on ? accent : Theme.Muted;
         }
     }
 
     internal class PageView
     {
+        [UIObject("slot")] private readonly GameObject _slot = null!;
         [UIComponent("number")] private readonly ClickableText _text = null!;
         private readonly Action<int> _onGo;
         private int _page;
@@ -42,8 +43,9 @@ namespace ChallengeBoard.UI
 
         public void Show(int page, bool on, Color accent)
         {
+            _slot.SetActive(page > 0);
             _page = on ? 0 : page;
-            _text.text = page == 0 ? "" : on ? $"<b>{page}</b>" : page.ToString();
+            Theme.Put(_text, page == 0 ? "" : on ? $"<b>{page}</b>" : page.ToString());
             _text.DefaultColor = on ? accent : Theme.Muted;
         }
     }
@@ -89,11 +91,11 @@ namespace ChallengeBoard.UI
             _player = null;
             Base(s.Id, s.Lvl, mine, accent);
             var pass = s.Status == "pass";
-            _rank.text = pass && s.Rank > 0 ? s.Rank.ToString() : "-";
-            _name.text = Theme.Plain(s.Name) + (s.Cheese ? " <size=75%><color=#ffb454>cheesed</color></size>" : s.Status == "pending" ? " <size=75%>in review</size>" : pass ? "" : " <size=75%>no pass</size>");
+            Theme.Put(_rank, pass && s.Rank > 0 ? s.Rank.ToString() : "-");
+            Theme.Put(_name, Theme.Plain(Theme.Short(s.Name, s.Cheese || !pass ? 17 : 24)) + (s.Cheese ? " <size=75%><color=#ffb454>cheesed</color></size>" : s.Status == "pending" ? " <size=75%>in review</size>" : pass ? "" : " <size=75%>no pass</size>"));
             _name.DefaultColor = pass || mine ? Color.white : Theme.Muted;
-            _extra.text = (s.Mods.Length > 0 ? s.Mods + "  " : "") + (s.Fc ? "<color=#ffd75e>FC</color>" : s.Miss + " miss");
-            _acc.text = s.Acc == null ? s.Score.ToString("N0") : s.Acc.Value.ToString("F2") + "%";
+            Theme.Put(_extra, (s.Mods.Length > 0 ? s.Mods + "  " : "") + (s.Fc ? "<color=#ffd75e>FC</color>" : s.Miss + " miss"));
+            Theme.Put(_acc, s.Acc == null ? s.Score.ToString("N0") : s.Acc.Value.ToString("F2") + "%");
         }
 
         public void Show(PlayerRow p, bool mine, Color accent)
@@ -101,11 +103,11 @@ namespace ChallengeBoard.UI
             _score = null;
             _player = p;
             Base(p.Id, p.Lvl, mine, accent);
-            _rank.text = p.Rank.ToString();
-            _name.text = Theme.Plain(p.Name);
+            Theme.Put(_rank, p.Rank.ToString());
+            Theme.Put(_name, Theme.Plain(Theme.Short(p.Name, 24)));
             _name.DefaultColor = Color.white;
-            _extra.text = $"{p.Passes:N0} passes";
-            _acc.text = $"{p.Points:N0}";
+            Theme.Put(_extra, $"{p.Passes:N0} passes");
+            Theme.Put(_acc, $"{p.Points:N0}");
         }
     }
 
@@ -115,6 +117,7 @@ namespace ChallengeBoard.UI
         [UIComponent("cover")] private readonly Image _cover = null!;
         [UIComponent("badge")] private readonly Image _badge = null!;
         [UIComponent("name")] private readonly TextMeshProUGUI _name = null!;
+        [UIComponent("about")] private readonly TextMeshProUGUI _about = null!;
         [UIComponent("why")] private readonly TextMeshProUGUI _why = null!;
         [UIComponent("chance")] private readonly TextMeshProUGUI _chance = null!;
         [UIComponent("skip")] private readonly ClickableText _skip = null!;
@@ -144,10 +147,12 @@ namespace ChallengeBoard.UI
             Theme.Paint(_row, new Color(0.04f, 0.04f, 0.06f), 0.65f);
             (_coverSlot ??= new PictureSlot(_cover)).Show(_pictures.Cover(p.Hash));
             (_badgeSlot ??= new PictureSlot(_badge)).Show(p.Lvl is > 0 ? _pictures.Badge(p.Lvl.Value) : null);
-            _name.text = $"{Theme.Plain(Theme.Short(p.Name, 30))}  <size=75%><color=#9aa3ba>{Theme.Diff(p.Diff)}, {string.Join("/", p.Cats)}, by {Theme.Plain(Theme.Short(p.Mapper, 24))}</color></size>";
-            _why.text = Theme.Plain(p.Why);
+            Theme.Put(_name, Theme.Plain(Theme.Short(p.Name, 36)));
+            Theme.Put(_about, $"{Theme.Diff(p.Diff)}, {string.Join("/", p.Cats)}, by {Theme.Plain(Theme.Short(p.Mapper, 26))}");
+            _about.color = Theme.Muted;
+            Theme.Put(_why, Theme.Plain(p.Why));
             _why.color = new Color(0.8f, 0.83f, 0.9f);
-            _chance.text = $"~{p.Chance}%";
+            Theme.Put(_chance, $"~{p.Chance}%");
             _chance.color = _skip.DefaultColor = Theme.Muted;
             _get.interactable = !busy;
             var label = _get.GetComponentInChildren<TextMeshProUGUI>();

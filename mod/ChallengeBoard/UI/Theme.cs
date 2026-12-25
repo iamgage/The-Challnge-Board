@@ -1,4 +1,5 @@
 using BeatSaberMarkupLanguage.Components;
+using TMPro;
 using UnityEngine;
 
 namespace ChallengeBoard.UI
@@ -21,6 +22,13 @@ namespace ChallengeBoard.UI
             if (bg == null || bg.Background == null) return;
             bg.ApplyColor(color);
             bg.ApplyAlpha(alpha);
+        }
+
+        /// <summary>Sets text and redraws it straight away. Rows are reused, and one that keeps its old text shows the wrong name.</summary>
+        public static void Put(TMP_Text target, string value)
+        {
+            target.text = value;
+            if (target.isActiveAndEnabled) target.ForceMeshUpdate(true, true);
         }
 
         public static string Short(string s, int max) => s.Length <= max ? s : s.Substring(0, max - 2).TrimEnd() + "..";

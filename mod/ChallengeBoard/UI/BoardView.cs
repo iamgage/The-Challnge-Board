@@ -19,7 +19,7 @@ namespace ChallengeBoard.UI
     {
         private enum Tab { Board, Players, Next }
 
-        private const int RowsPerPage = 10, PlayersPerPage = 9, PicksPerPage = 4, PageNumbers = 5, MaxSkipped = 300; // the last row is kept for your own score
+        private const int RowsPerPage = 10, PlayersPerPage = 9, PicksPerPage = 3, PageNumbers = 5, MaxSkipped = 300; // the last row is kept for your own score
         private const string CustomPrefix = "custom_level_";
 
         public override string ResourceName => "ChallengeBoard.UI.BoardView.bsml";
@@ -220,8 +220,8 @@ namespace ChallengeBoard.UI
             Mark(_tabNext, _tab == Tab.Next, accent);
             foreach (CatView cat in Cats) cat.Show(cat.Id == _cat, accent);
             _refresh.DefaultColor = _tab == Tab.Next ? accent : Theme.Muted;
-            _refresh.text = _tab == Tab.Next ? "More maps" : "Refresh";
-            _findMe.text = _tab == Tab.Next ? "Undo skip" : "Find me";
+            Theme.Put(_refresh, _tab == Tab.Next ? "More maps" : "Refresh");
+            Theme.Put(_findMe, _tab == Tab.Next ? "Undo skip" : "Find me");
 
             var (page, pages) = _tab switch { Tab.Board => ShowBoard(), Tab.Players => ShowPlayers(), _ => ShowPicks() };
             _status.color = _note == null ? new Color(0.8f, 0.83f, 0.9f) : Color.white;
@@ -245,7 +245,7 @@ namespace ChallengeBoard.UI
             var last = (ScoreRowView)Rows[RowsPerPage];
             if (mine != null && scores.All(s => s.Id != mine.Id)) last.Show(mine, true, _session.Accent); else last.Hide();
             var you = _session.Player == null ? "" : mine == null ? ", you have not passed it" : mine.Status == "pass" && mine.Rank > 0 ? $", you are #{mine.Rank}" : mine.Status == "pending" ? ", yours is in review" : ", yours did not count as a pass";
-            _status.text = _note ?? $"{board?.Total ?? 0} players{you}";
+            Theme.Put(_status, _note ?? $"{board?.Total ?? 0} players{you}");
             return (board?.Page ?? 1, board?.Pages ?? 1);
         }
 
@@ -262,7 +262,7 @@ namespace ChallengeBoard.UI
             if (_note == null && _cat == "" && me?.Lvl != null && list.All(p => p.Id != me.Id))
                 last.Show(new PlayerRow { Id = me.Id, Rank = me.Rank, Name = me.Name, Lvl = me.Lvl, Color = me.Color, Passes = me.Passes, Points = me.Points }, true, _session.Accent);
             else last.Hide();
-            _status.text = _note ?? $"{_players?.Total ?? 0} players by level";
+            Theme.Put(_status, _note ?? $"{_players?.Total ?? 0} players by level");
             return (_players?.Page ?? 1, _players?.Pages ?? 1);
         }
 
@@ -277,8 +277,14 @@ namespace ChallengeBoard.UI
                 var at = _pickPage * PicksPerPage + i;
                 if (_note == null && at < all.Count) row.Show(all[at], _maps.Has(all[at].Hash), _getting.Contains(all[at].Id)); else row.Hide();
             }
-            _status.text = _note ?? _say ?? Theme.Plain(_list?.Summary ?? "");
+            Theme.Put(_status, _note ?? Theme.Plain(Theme.Short(_say ?? FirstSentence(_list?.Summary ?? ""), 62)));
             return (_pickPage + 1, pages);
+        }
+
+        private static string FirstSentence(string s)
+        {
+            var end = s.IndexOf(". ", StringComparison.Ordinal);
+            return end < 0 ? s : s.Substring(0, end + 1);
         }
 
         private static void Mark(ClickableText tab, bool on, Color accent)
@@ -323,7 +329,7 @@ namespace ChallengeBoard.UI
             ids.Remove(pick.Id);
             ids.Add(pick.Id);
             _settings.Skipped = string.Join(",", ids.Skip(Math.Max(0, ids.Count - MaxSkipped)));
-            _say = $"Skipped {Theme.Plain(pick.Name)}";
+            _say = $"Skipped {Theme.Short(pick.Name, 28)}";
             if (Visible().Count < PicksPerPage && !_dry) _ = Load(); else Render();
         }
 
@@ -335,7 +341,7 @@ namespace ChallengeBoard.UI
             ids.RemoveAt(ids.Count - 1);
             _settings.Skipped = string.Join(",", ids);
             var back = _list?.Picks.FindIndex(p => p.Id == id) ?? -1;
-            _say = back < 0 ? "Your last skipped map can be picked again" : $"Brought back {Theme.Plain(_list!.Picks[back].Name)}";
+            _say = back < 0 ? "Your last skipped map can be picked again" : $"Brought back {Theme.Short(_list!.Picks[back].Name, 28)}";
             if (back >= 0) { _note = null; _pickPage = Math.Max(0, Visible().FindIndex(p => p.Id == id)) / PicksPerPage; }
             Render();
         }
@@ -393,7 +399,7 @@ namespace ChallengeBoard.UI
             var level = s != null ? s.Lvl : p!.Lvl;
             _dFaceSlot.Show(_pictures.Face(_openId));
             _dBadgeSlot.Show(level is > 0 ? _pictures.Badge(level.Value) : null);
-            _dName.text = Theme.Plain(s?.Name ?? p!.Name);
+            Theme.Put(_dName, Theme.Plain(Theme.Short(s?.Name ?? p!.Name, 24)));
             _dReplay.gameObject.SetActive(_openReplay != null);
             if (s != null)
             {
@@ -406,12 +412,12 @@ namespace ChallengeBoard.UI
                 lines.Add(s.Fc ? "Full combo" : $"{s.Miss} misses and bad cuts");
                 if (s.Cut != null) lines.Add($"{s.Cut} of 115 points per hit" + (s.Cheese ? "  <color=#ffb454>flagged as cheesed</color>" : ""));
                 if (s.Mods.Length > 0) lines.Add("Modifiers: " + s.Mods);
-                _dLines.text = string.Join("\n", lines);
+                Theme.Put(_dLines, string.Join("\n", lines));
             }
             else
             {
                 _dSub.text = $"#{p!.Rank}{(_cat == "" ? "" : " in this category")}";
-                _dLines.text = $"Level {p.Lvl ?? 0}\n{p.Passes:N0} passes\n{p.Points:N0} points";
+                Theme.Put(_dLines, $"Level {p.Lvl ?? 0}\n{p.Passes:N0} passes\n{p.Points:N0} points");
             }
             _events.EmitEvent("show-detail");
         }
@@ -428,7 +434,7 @@ namespace ChallengeBoard.UI
         {
             Application.OpenURL(url);
             _events.EmitEvent("hide-detail");
-            _status.text = "Opened in your browser";
+            Theme.Put(_status, "Opened in your browser");
         }
 
         private void PressPick(Pick pick)
@@ -449,7 +455,7 @@ namespace ChallengeBoard.UI
             catch (Exception e)
             {
                 Plugin.Log.Warn($"Could not open the map: {e}");
-                if (_ready) _status.text = e is BoardException ? e.Message : "Could not open that map. You can find it in Custom Levels.";
+                if (_ready) Theme.Put(_status, e is BoardException ? e.Message : "Could not open that map. You can find it in Custom Levels.");
             }
             _jumping = false;
         }
@@ -467,7 +473,7 @@ namespace ChallengeBoard.UI
             }
             _getting.Remove(pick.Id);
             if (!_ready) return;
-            _say = problem ?? $"Downloaded {Theme.Plain(pick.Name)}. Press Go to map to open it.";
+            _say = problem ?? $"Downloaded {Theme.Short(pick.Name, 28)}. Press Go to map.";
             Render();
         }
     }

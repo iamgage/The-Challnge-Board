@@ -4,8 +4,8 @@
       <image id='face' pref-width='10.5' pref-height='10.5' preserve-aspect='true' />
       <image id='badge' pref-width='10.5' pref-height='10.5' preserve-aspect='true' />
       <vertical pref-width='30' child-expand-height='false' child-align='MiddleLeft'>
-        <text id='you' text='The Challenge Board' font-size='4.4' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
-        <text id='you-sub' text='' font-size='2.9' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
+        <text id='you' text='The Challenge Board' font-size='4.4' align='Left' word-wrapping='false' />
+        <text id='you-sub' text='' font-size='2.9' align='Left' word-wrapping='false' />
       </vertical>
       <vertical pref-width='20' child-expand-height='false' child-align='MiddleRight'>
         <text id='map' text='' font-size='4' align='Right' word-wrapping='false' />
