@@ -1,0 +1,43 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:schemaLocation='https://monkeymanboy.github.io/BSML-Docs/ https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
+  <vertical horizontal-fit='PreferredSize' vertical-fit='PreferredSize' pref-width='96' pref-height='70' spacing='0.6' child-expand-height='false' child-control-height='true' pad-top='1'>
+    <horizontal pref-height='7' spacing='2' child-expand-width='false'>
+      <button id='tab-board' text='Leaderboard' on-click='show-board' pref-width='34' pref-height='7' font-size='3.4' />
+      <button id='tab-next' text='What to pass' on-click='show-next' pref-width='34' pref-height='7' font-size='3.4' />
+      <button id='sign-in' text='Sign in' on-click='sign-in' pref-width='20' pref-height='7' font-size='3.2' hover-hint='Sign in with BeatLeader in your browser' />
+    </horizontal>
+    <horizontal pref-height='4' pref-width='92'>
+      <text id='status' text='Pick a map' font-size='3' align='Center' />
+    </horizontal>
+    <vertical id='board' pref-width='92' spacing='0.3' child-expand-height='false' child-control-height='true'>
+      <macro.for-each hosts='rows'>
+        <horizontal id='row' bg='round-rect-panel' pref-width='92' pref-height='4.9' pad-left='1' pad-right='2' spacing='1' child-expand-width='false'>
+          <horizontal pref-width='7'><text id='rank' text='' font-size='3.2' align='Right' /></horizontal>
+          <horizontal pref-width='9'><text id='level' text='' font-size='3.2' align='Center' /></horizontal>
+          <horizontal pref-width='40'><text id='name' text='' font-size='3.3' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
+          <horizontal pref-width='14'><text id='extra' text='' font-size='2.7' align='Right' /></horizontal>
+          <horizontal pref-width='15'><text id='acc' text='' font-size='3.4' align='Right' /></horizontal>
+        </horizontal>
+      </macro.for-each>
+    </vertical>
+    <vertical id='next' active='false' pref-width='92' spacing='0.5' child-expand-height='false' child-control-height='true'>
+      <macro.for-each hosts='picks'>
+        <horizontal id='row' bg='round-rect-panel' pref-width='92' pref-height='11.6' pad-left='2' pad-right='2' spacing='2' child-expand-width='false'>
+          <horizontal pref-width='11'><text id='level' text='' font-size='5.4' align='Center' /></horizontal>
+          <vertical pref-width='56' child-expand-height='false' child-control-height='true'>
+            <text id='name' text='' font-size='3.4' align='Left' overflow-mode='Ellipsis' word-wrapping='false' />
+            <text id='why' text='' font-size='2.6' align='Left' word-wrapping='true' />
+          </vertical>
+          <vertical pref-width='17' child-expand-height='false' child-control-height='true'>
+            <text id='chance' text='' font-size='2.7' align='Center' />
+            <button id='get' text='Get map' on-click='get' pref-width='17' pref-height='6' font-size='3' />
+          </vertical>
+        </horizontal>
+      </macro.for-each>
+    </vertical>
+    <horizontal pref-height='6' spacing='2' child-expand-width='false'>
+      <button id='prev' text='Previous' on-click='prev' pref-width='22' pref-height='6' font-size='3' />
+      <horizontal pref-width='22'><text id='page' text='' font-size='3' align='Center' /></horizontal>
+      <button id='more' text='Next' on-click='more' pref-width='22' pref-height='6' font-size='3' />
+    </horizontal>
+  </vertical>
+</bg>

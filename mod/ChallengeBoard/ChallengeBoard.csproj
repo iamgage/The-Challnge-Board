@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <DebugType>none</DebugType>
+    <!-- Point this at your game, or run: dotnet build -p:BeatSaberDir="C:\...\Beat Saber" -->
+    <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(MSBuildProjectDirectory)/../Refs</BeatSaberDir>
+    <Managed>$(BeatSaberDir)/Beat Saber_Data/Managed</Managed>
+    <NoWarn>MSB3277;CS0649;CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <EmbeddedResource Include="manifest.json" LogicalName="ChallengeBoard.manifest.json" />
+    <EmbeddedResource Include="UI/*.bsml" LogicalName="ChallengeBoard.UI.%(Filename).bsml" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="$(Managed)/BeatmapCore.dll;$(Managed)/BGLib.*.dll;$(Managed)/DataModels.dll;$(Managed)/GameplayCore.dll;$(Managed)/HMLib.dll;$(Managed)/HMUI.dll;$(Managed)/IPA.Loader.dll;$(Managed)/Main.dll;$(Managed)/PlatformUserModel.dll;$(Managed)/BeatSaber.ViewSystem.dll;$(Managed)/Unity.TextMeshPro.dll;$(Managed)/UnityEngine*.dll;$(Managed)/VRUI.dll;$(Managed)/Zenject*.dll" Private="false" />
+    <Reference Include="$(BeatSaberDir)/Libs/Newtonsoft.Json.dll;$(BeatSaberDir)/Plugins/BSML.dll;$(BeatSaberDir)/Plugins/SiraUtil.dll;$(BeatSaberDir)/Plugins/SongCore.dll;$(BeatSaberDir)/Plugins/LeaderboardCore.dll" Private="false" />
+  </ItemGroup>
+</Project>

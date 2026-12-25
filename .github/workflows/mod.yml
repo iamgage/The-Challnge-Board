@@ -1,0 +1,31 @@
+name: Build mod
+on:
+  push:
+    paths: ['mod/**', '.github/workflows/mod.yml']
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths: ['mod/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GAME: 1.40.8
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - name: Get stripped game files
+        run: git clone -q --depth 1 -b version/$GAME https://github.com/beat-forge/beatsaber-stripped mod/Refs
+      - name: Get the mods this one uses
+        run: python3 mod/get-deps.py $GAME mod/Refs
+      - run: dotnet build mod/ChallengeBoard -c Release -o out
+      - run: mkdir -p dist/Plugins && cp out/ChallengeBoard.dll dist/Plugins/ && cd dist && zip -r ../ChallengeBoard-$GAME.zip Plugins
+      - uses: actions/upload-artifact@v4
+        with: { name: ChallengeBoard, path: dist }
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create ${{ github.ref_name }} ChallengeBoard-$GAME.zip --title "The Challenge Board ${{ github.ref_name }}" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }

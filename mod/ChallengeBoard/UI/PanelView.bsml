@@ -1,0 +1,12 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:schemaLocation='https://monkeymanboy.github.io/BSML-Docs/ https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
+  <horizontal id='outer' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' bg='round-rect-panel' pad='2' pad-left='4' pad-right='4' pref-width='91' spacing='2'>
+    <vertical pref-width='41' pref-height='10' child-expand-height='false' child-align='MiddleLeft'>
+      <text id='you' text='The Challenge Board' font-size='4.2' align='Left' />
+      <text id='you-sub' text='' font-size='2.8' align='Left' />
+    </vertical>
+    <vertical pref-width='40' pref-height='10' child-expand-height='false' child-align='MiddleRight'>
+      <text id='map' text='' font-size='4.2' align='Right' />
+      <text id='map-sub' text='' font-size='2.8' align='Right' />
+    </vertical>
+  </horizontal>
+</bg>

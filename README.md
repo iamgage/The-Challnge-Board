@@ -1,0 +1,30 @@
+# The Challenge Board
+
+A Beat Saber leaderboard for challenge maps, ranked by [Challenge Saber](https://dev.guildsaber.com/guilds/1) level.
+
+**Website:** https://challenge-board.gagecorduckstreams.workers.dev
+
+- `mod/` is the PC mod (Beat Saber 1.40.8). It adds a board next to BeatLeader and ScoreSaber, coloured to match your level, with a "What to pass" tab.
+- `website/` is the Cloudflare Worker behind both the site and the mod.
+
+## Install the mod
+
+1. Install BSIPA, SiraUtil, BeatSaberMarkupLanguage, SongCore and LeaderboardCore with your mod manager.
+2. Download the zip from [Releases](https://github.com/iamgage/The-Challnge-Board/releases) and extract it into your Beat Saber folder.
+3. Pick a map and use the arrows beside the leaderboard to switch to The Challenge Board.
+
+Scores come from the BeatLeader and ScoreSaber mods through GuildSaber, so keep one of those installed.
+
+## Turn on BeatLeader sign-in
+
+1. Create an app in the BeatLeader developer portal with this callback URL:
+   `https://challenge-board.gagecorduckstreams.workers.dev/auth/callback`
+2. In Cloudflare, open the `challenge-board` Worker, then Settings, then Variables and Secrets.
+3. Add two secrets: `BL_CLIENT_ID` and `BL_CLIENT_SECRET`.
+
+Never put the client secret in this repo.
+
+## Deploy the website
+
+    cd website
+    npx wrangler deploy

@@ -1,0 +1,45 @@
+using System.Runtime.CompilerServices;
+using ChallengeBoard.UI;
+using IPA;
+using IPA.Config.Stores;
+using SiraUtil.Zenject;
+using Zenject;
+using Logger = IPA.Logging.Logger;
+
+[assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]
+
+namespace ChallengeBoard
+{
+    internal class Settings
+    {
+        public virtual string Server { get; set; } = "https://challenge-board.gagecorduckstreams.workers.dev";
+        /// <summary>Set when you sign in with BeatLeader. Keep this file private.</summary>
+        public virtual string Token { get; set; } = "";
+    }
+
+    [Plugin(RuntimeOptions.SingleStartInit), NoEnableDisable]
+    public class Plugin
+    {
+        internal static Logger Log { get; private set; } = null!;
+
+        [Init]
+        public Plugin(Logger logger, IPA.Config.Config config, Zenjector zenjector)
+        {
+            Log = logger;
+            var settings = config.Generated<Settings>();
+            zenjector.Install(Location.App, c =>
+            {
+                c.BindInstance(settings).AsSingle();
+                c.BindInterfacesAndSelfTo<BoardApi>().AsSingle();
+                c.Bind<Session>().AsSingle();
+                c.Bind<MapInstaller>().AsSingle();
+            });
+            zenjector.Install(Location.Menu, c =>
+            {
+                c.Bind<BoardView>().FromNewComponentAsViewController().AsSingle();
+                c.Bind<PanelView>().FromNewComponentAsViewController().AsSingle();
+                c.BindInterfacesTo<ChallengeLeaderboard>().AsSingle();
+            });
+        }
+    }
+}

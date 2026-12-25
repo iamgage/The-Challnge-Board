@@ -1,0 +1,20 @@
+name = "challenge-board"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+keep_vars = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "challenge-board"
+database_id = "67dc8cfd-bd2f-4b0b-a964-7a1922ee33c5"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
