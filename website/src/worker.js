@@ -291,6 +291,20 @@ async function meOut(env, s) {
   return { signedIn: true, oauth: true, bl: s.bl, name: s.name, ss: s.ss, player: s.gs ? await getPlayer(env, s.gs) : null };
 }
 
+/* ---------- level badges: GuildSaber's own pictures, shrunk once and kept ---------- */
+async function badge(env, order) {
+  const l = (await levels(env)).list.find(x => x.order === order); if (!l) throw new Err(404, 'No such level');
+  const src = 'https://cdn-dev.guildsaber.com/levels/' + l.id + '/cover.png', key = 'img:' + l.id, row = await kvGet(env, key);
+  let data = row && JSON.parse(row.v);
+  if (!data) try {
+    const o = await fetch(src); if (!o.ok) throw new Error('cover ' + o.status);
+    const out = (await env.IMAGES.input(o.body).transform({ width: 192, height: 192, fit: 'contain' }).output({ format: 'image/webp', quality: 88 })).response();
+    const u = new Uint8Array(await out.arrayBuffer()); data = btoa(Array.from(u, c => String.fromCharCode(c)).join(''));
+    await kvSet(env, key, data);
+  } catch (e) { console.log('badge ' + order + ': ' + e.message); return Response.redirect(src, 302); }
+  return new Response(Uint8Array.from(atob(data), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' } });
+}
+
 /* ---------- router ---------- */
 async function api(req, url, env) {
   const p = url.pathname.slice(4), q = url.searchParams; let m;
@@ -376,6 +390,8 @@ export default {
     try {
       if (url.pathname === '/api/me' || url.pathname === '/api/status') ctx.waitUntil(tick(env, 45).catch(e => console.log('tick: ' + e.message)));
       if (url.pathname.startsWith('/api/')) return await api(req, url, env);
+      const b = url.pathname.match(/^\/badge\/(\d{1,3})$/);
+      if (b) return await badge(env, +b[1]);
       if (url.pathname === '/auth/login') return await login(url, env);
       if (url.pathname === '/auth/callback') return await callback(req, url, env);
       if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);

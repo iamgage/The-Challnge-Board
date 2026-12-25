@@ -5,87 +5,89 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Challenge Board</title>
 <meta name="description" content="Beat Saber challenge map rankings by Challenge Saber level, with picks for what to pass next.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2357ff32'/%3E%3Cpath d='M7 8h18l-9 9z' fill='%2310131c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="icon" href="/badge/27">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-:root{--lv:#57ff32;--on:#10131c;--bg:#10131c;--panel:#181c28;--raise:#202636;--line:#2b3246;--tx:#eceff8;--mut:#9aa3ba;color-scheme:dark}
+:root{--lv:#57ff32;--on:#0c0d0f;--bg:#0c0d0f;--panel:#131417;--raise:#1c1e22;--line:#25272c;--tx:#e8e9ec;--mut:#8d9199;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:400 16px/1.5 Barlow,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
 a{color:inherit}
-h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
-h1{font-size:clamp(30px,5vw,44px)}h2{font-size:26px}
+h1,h2,h3{font-weight:600;line-height:1.2;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:26px}h2{font-size:17px}
 p{margin:0}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--lv);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 header{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
-.bar{display:flex;align-items:center;gap:8px 22px;min-height:60px;flex-wrap:wrap}
-.brand{display:flex;gap:10px;align-items:center;font:700 22px "Barlow Condensed",sans-serif;text-decoration:none;white-space:nowrap}
-nav{display:flex;gap:4px;flex:1}
-nav a{padding:8px 12px;text-decoration:none;color:var(--mut);font-weight:500;border-radius:8px;white-space:nowrap}
-nav a:hover{color:var(--tx)}nav a.on{color:var(--tx);background:var(--raise)}
-.who{display:flex;gap:10px;align-items:center;text-decoration:none;font-weight:600;white-space:nowrap}
-.av{width:34px;height:34px;border-radius:8px;object-fit:cover;background:var(--raise);flex:none}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;border:0;border-radius:9px;background:var(--lv);color:var(--on);font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
-.btn:hover{filter:brightness(1.1)}.btn.alt{background:var(--raise);color:var(--tx)}.btn:disabled{opacity:.45;cursor:default}
-.ladder{display:flex;gap:3px;padding:12px 0;overflow-x:auto;scrollbar-width:none}
-.ladder a{flex:1 0 25px;height:28px;border-radius:5px;display:grid;place-items:center;font:700 14px "Barlow Condensed",sans-serif;text-decoration:none;color:color-mix(in srgb,var(--c) 72%,#fff);background:color-mix(in srgb,var(--c) 14%,var(--bg))}
-.ladder a.got{background:var(--c);color:var(--o)}
-.ladder a:hover{filter:brightness(1.25)}
-.ladder a.sel{outline:2px solid var(--tx);outline-offset:1px}
-main.wrap{padding-top:34px;padding-bottom:70px;min-height:70vh}
-.lv{display:inline-grid;place-items:center;min-width:38px;height:38px;padding:0 6px;border-radius:9px;background:var(--c);color:var(--o);font:700 19px "Barlow Condensed",sans-serif;flex:none}
-.lv.s{min-width:30px;height:30px;font-size:16px;border-radius:7px}
-.lv.none{background:var(--raise);color:var(--mut)}
-.top{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:22px}
-.mut{color:var(--mut)}.sm{font-size:14px}
-.tools{display:flex;gap:10px;flex-wrap:wrap}
-input,select{height:42px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:var(--panel);min-width:0}
-input[type=search]{width:240px;max-width:100%}
-.rows{display:grid;gap:4px}
-.row{display:grid;align-items:center;gap:14px;padding:9px 14px;border-radius:10px;background:var(--panel);text-decoration:none;min-height:56px}
-a.row:hover{background:var(--raise)}
-.row.me{box-shadow:inset 0 0 0 2px var(--lv)}
-.pl{grid-template-columns:44px 38px 34px minmax(0,1fr) 90px 90px}
-.sc{grid-template-columns:40px 34px 34px minmax(0,1fr) 60px 110px 80px}
-.mp{grid-template-columns:38px 46px minmax(0,1fr) 150px 80px 60px}
+.bar{display:flex;align-items:center;gap:0 28px;min-height:56px;flex-wrap:wrap}
+.brand{font-weight:600;font-size:16px;text-decoration:none;white-space:nowrap}
+nav{display:flex;gap:22px;flex:1;align-self:stretch}
+nav a{display:flex;align-items:center;text-decoration:none;color:var(--mut);white-space:nowrap;border-bottom:2px solid transparent;border-top:2px solid transparent}
+nav a:hover{color:var(--tx)}nav a.on{color:var(--tx);border-bottom-color:var(--lv)}
+.who{display:flex;gap:10px;align-items:center;text-decoration:none;font-weight:500;white-space:nowrap}
+.av{width:30px;height:30px;border-radius:4px;object-fit:cover;background:var(--raise);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 15px;border:1px solid var(--lv);border-radius:4px;background:var(--lv);color:var(--on);font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.1)}.btn.alt{background:none;border-color:var(--line);color:var(--tx)}.btn.alt:hover{background:var(--raise)}.btn:disabled{opacity:.4;cursor:default}
+.ladder{display:flex;justify-content:space-between;gap:1px;padding:8px 0;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line)}
+.ladder a{flex:none;padding:2px 1px;border-bottom:2px solid transparent}
+.ladder img{display:block;width:26px;height:26px;filter:grayscale(1);opacity:.38}
+.ladder.anon img,.ladder a.got img,.ladder a:hover img,.ladder a.sel img{filter:none;opacity:1}
+.ladder a.sel{border-bottom-color:var(--tx)}
+main.wrap{padding-top:32px;padding-bottom:72px;min-height:70vh}
+.lv{width:36px;height:36px;display:block;flex:none;object-fit:contain}
+.lv.s{width:28px;height:28px}
+.lv.none{display:grid;place-items:center;color:var(--mut)}
+.top{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:20px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+input,select{height:38px;padding:0 11px;border-radius:4px;border:1px solid var(--line);background:var(--panel);min-width:0}
+input[type=search]{width:230px;max-width:100%}
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;align-items:center;gap:16px;padding:8px 12px;border-bottom:1px solid var(--line);text-decoration:none;min-height:54px}
+a.row:hover{background:var(--panel)}
+.row.hd{min-height:36px;padding-top:0;padding-bottom:0;color:var(--mut);font-size:13px}
+.row.me{background:var(--panel);box-shadow:inset 2px 0 0 var(--lv)}
+.pl{grid-template-columns:40px 40px 30px minmax(0,1fr) 90px 90px}
+.sc{grid-template-columns:40px 30px 30px minmax(0,1fr) 60px 90px 80px}
+.mp{grid-template-columns:40px 40px minmax(0,1fr) 150px 80px 60px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
-.pos{font:700 20px "Barlow Condensed",sans-serif;color:var(--mut);text-align:right}
-.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;min-width:0}
-.nm small{display:block;font-weight:400;color:var(--mut);font-size:14px;overflow:hidden;text-overflow:ellipsis}
-.cov{width:46px;height:46px;border-radius:7px;object-fit:cover;background:var(--raise)}
-.pager{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:22px}
-.hero{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:28px}
-.hero .big{width:104px;height:104px;border-radius:16px;object-fit:cover;background:var(--raise)}
-.hero .lv{height:104px;min-width:104px;font-size:56px;border-radius:16px}
+.pos{font-variant-numeric:tabular-nums;color:var(--mut);text-align:right}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;min-width:0}
+.nm small{display:block;font-weight:400;color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.cov{width:40px;height:40px;border-radius:3px;object-fit:cover;background:var(--raise);flex:none}
+.pager{display:flex;gap:14px;align-items:center;justify-content:center;margin-top:22px}
+.hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:26px}
+.hero .big{width:92px;height:92px;border-radius:4px;object-fit:cover;background:var(--raise)}
+.hero .lv{width:92px;height:92px;font-size:28px}
 .hero>div{flex:1 1 260px;min-width:0}
-.stats{display:flex;gap:30px;flex-wrap:wrap;margin-top:12px}
-.stats b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 34px}
-.cat{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:10px;padding:12px 14px;font-weight:600}
-.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:22px}
-.pick{background:var(--panel);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:13px}
-.pick .h{display:flex;gap:12px;align-items:center;text-decoration:none;min-width:0}
-.pick .why{flex:1}
-.pick .f{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.meter{height:6px;border-radius:3px;background:var(--raise);overflow:hidden}.meter i{display:block;height:100%;background:var(--c)}
-.note{background:var(--panel);border-radius:12px;padding:22px;max-width:640px;display:grid;gap:14px;justify-items:start}
-.say{font-size:20px;max-width:62ch}
-form{display:flex;gap:10px;flex-wrap:wrap;width:100%}form input{flex:1 1 240px}
-.code{font:700 44px "Barlow Condensed",sans-serif;letter-spacing:.12em}
-*+section{margin-top:36px}section h2{margin-bottom:14px}
-ol{margin:0;padding-left:22px;display:grid;gap:8px}
-footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mut);font-size:14px}
-@media(max-width:760px){.bar{padding:10px 0}nav{order:3;flex:1 0 100%;overflow-x:auto}nav a{padding:8px 10px}.bar .brand{flex:1}
-.pl{grid-template-columns:30px 34px 34px minmax(0,1fr) 66px;gap:10px;padding:9px 10px}.pl>:nth-child(6){display:none}
-.sc{grid-template-columns:26px 30px minmax(0,1fr) 66px;gap:10px;padding:9px 10px}.sc>:nth-child(2),.sc>:nth-child(5),.sc>:nth-child(7){display:none}
-.mp{grid-template-columns:38px 46px minmax(0,1fr) 54px;gap:10px;padding:9px 10px}.mp>:nth-child(4),.mp>:nth-child(6){display:none}
-.picks{grid-template-columns:1fr}.tools,.tools input{width:100%}.tools select{flex:1}}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-top:12px}
+.stats span{font-size:13px}
+.stats b{display:block;font-weight:600;font-size:17px;line-height:1.3;font-variant-numeric:tabular-nums}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--line);border-radius:4px;margin:0 0 30px}
+.cat{display:flex;gap:12px;align-items:center;padding:12px 16px;font-weight:500}
+.picks{margin-top:24px;border-top:1px solid var(--line)}
+.pick{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr) 150px auto;gap:24px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--line)}
+.pick .h{display:flex;gap:14px;align-items:center;text-decoration:none;min-width:0}
+.meter{height:3px;background:var(--raise);margin-bottom:6px}.meter i{display:block;height:100%;background:var(--c)}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:22px;max-width:600px;display:grid;gap:14px;justify-items:start}
+.rows .note{border:0;background:none;padding:28px 12px}
+.say{font-size:17px;max-width:68ch}
+form{display:flex;gap:8px;flex-wrap:wrap;width:100%}form input{flex:1 1 240px}
+.code{font-weight:600;font-size:34px;letter-spacing:.14em}
+*+section{margin-top:36px}section h2{margin-bottom:12px}
+ol{margin:0;padding-left:20px;display:grid;gap:8px}
+footer{border-top:1px solid var(--line);padding:20px 0;color:var(--mut);font-size:13px}
+@media(max-width:820px){.pick{grid-template-columns:minmax(0,1fr) auto;gap:10px 16px}.pick .h,.pick .why{grid-column:1/-1}}
+@media(max-width:760px){.wrap{padding:0 16px}.bar{padding-top:10px}.bar .brand{flex:1}nav{order:3;flex:1 0 100%;overflow-x:auto;height:42px}.ladder{justify-content:flex-start}
+.pl{grid-template-columns:26px 34px 30px minmax(0,1fr) 56px;gap:10px;padding:8px 4px}.pl>:nth-child(6){display:none}
+.sc{grid-template-columns:24px 28px minmax(0,1fr) 62px;gap:10px;padding:8px 4px}.sc>:nth-child(2),.sc>:nth-child(5),.sc>:nth-child(7){display:none}
+.mp{grid-template-columns:34px 40px minmax(0,1fr) 60px;gap:10px;padding:8px 4px}.mp>:nth-child(4),.mp>:nth-child(6){display:none}
+.pick{padding:14px 4px}.tools,.tools input{width:100%}.tools select{flex:1}}
 </style>
 </head>
 <body>
 <header><div class="wrap"><div class="bar">
-<a class="brand" href="#/"><span class="lv s" style="--c:var(--lv);--o:var(--on)">&#9660;</span>The Challenge Board</a>
+<a class="brand" href="#/">The Challenge Board</a>
 <nav aria-label="Main"><a href="#/" data-r="">Rankings</a><a href="#/maps" data-r="maps">Maps</a><a href="#/next" data-r="next">What to pass</a><a href="#/mod" data-r="mod">PC mod</a></nav>
 <span id="who"></span></div>
 <div class="ladder" id="ladder" role="navigation" aria-label="Maps by level"></div></div></header>
@@ -98,7 +100,7 @@ var store={get:function(){try{return localStorage.getItem('cb_player')}catch(e){
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function api(p,body){return fetch('/api'+p,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Request failed');return j})})}
 function ink(h){var n=parseInt(h.slice(1),16),f=function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)>.2?'#10131c':'#ffffff'}
-function chip(l,c,k){return l==null?'<span class="lv none '+(k||'')+'" title="Level loading">?</span>':'<span class="lv '+(k||'')+'" style="--c:'+esc(c)+';--o:'+ink(c)+'" title="Level '+l+'">'+l+'</span>'}
+function chip(l,c,k){return l==null||!l?'<span class="lv none '+(k||'')+'" title="'+(l==null?'Level loading':'No level yet')+'">-</span>':'<img class="lv '+(k||'')+'" src="/badge/'+(+l)+'" alt="Level '+(+l)+'" title="Level '+(+l)+'">'}
 function img(u,c){return /^https:\/\//.test(u||'')?'<img class="'+c+'" src="'+esc(u)+'" alt="" loading="lazy">':'<span class="'+c+'"></span>'}
 function cover(m,c){return img('https://cdn.beatsaver.com/'+m.hash+'.jpg',c||'cov')}
 function dur(s){s=Math.round(s);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
@@ -109,16 +111,18 @@ function qs(o){var u=new URLSearchParams();Object.keys(o).forEach(function(k){if
 function pager(d,base,q){if(d.pages<2)return '';var a=function(p,t,ok){return ok?'<a class="btn alt" href="#'+base+'?'+esc(qs(Object.assign({},q,{page:p})))+'">'+t+'</a>':'<button class="btn alt" disabled>'+t+'</button>'};return '<div class="pager">'+a(d.page-1,'Previous',d.page>1)+'<span class="mut">Page '+d.page+' of '+d.pages+'</span>'+a(d.page+1,'Next',d.page<d.pages)+'</div>'}
 function theme(){var c=my?my.color:'#57ff32',s=document.documentElement.style;s.setProperty('--lv',c);s.setProperty('--on',ink(c));
  document.getElementById('who').innerHTML=my?'<a class="who" href="#/player/'+my.id+'">'+img(my.avatar,'av')+esc(my.name)+chip(my.lvl,my.color,'s')+'</a>':'<a class="btn" href="#/signin">Sign in</a>'}
-function ladder(sel){document.getElementById('ladder').innerHTML=LV.map(function(l){return '<a href="#/maps?level='+l.order+'" class="'+(my&&l.order<=my.lvl?'got ':'')+(String(l.order)===String(sel)?'sel':'')+'" style="--c:'+l.color+';--o:'+ink(l.color)+'" title="'+esc(l.name)+', '+l.total+' maps">'+l.order+'</a>'}).join('')}
+function ladder(sel){var e=document.getElementById('ladder');e.classList.toggle('anon',!my);e.innerHTML=LV.map(function(l){return '<a href="#/maps?level='+l.order+'" class="'+(my&&l.order<=my.lvl?'got ':'')+(String(l.order)===String(sel)?'sel':'')+'" title="'+esc(l.name)+', '+l.total+' maps"><img src="/badge/'+l.order+'" alt="'+esc(l.name)+'" width="26" height="26"></a>'}).join('')}
+function head(c,a){return '<div class="row hd '+c+'">'+a.map(function(x,i){return '<span'+(x&&x[0]==='>'?' class="num"':'')+'>'+x.replace('>','')+'</span>'}).join('')+'</div>'}
+var MH=head('mp',['Level','','Map','Category','>Speed','>Length']);
 function mapRow(m,x){return '<a class="row mp" href="#/map/'+m.id+'">'+chip(m.lvl,m.color)+cover(m)+'<span class="nm">'+esc(m.name)+'<small>'+esc(m.artist)+' / '+esc(m.mapper)+' / '+esc(diff(m.diff))+(m.mode!=='Standard'?' '+esc(m.mode):'')+'</small></span><span class="mut">'+esc(m.cats.join(', '))+'</span><span class="num">'+(x&&x.acc!=null?x.acc.toFixed(1)+'%':m.nps.toFixed(1)+' nps')+'</span><span class="num mut">'+dur(m.dur)+'</span></a>'}
 function empty(h,p){return '<div class="note"><h2>'+h+'</h2><p class="mut">'+p+'</p></div>'}
 function who(){return my&&my.id}
 var pages={
- '':function(a,q){return api('/players?'+qs(q)).then(function(d){return '<div class="top"><div><h1>Challenge rankings</h1><p class="mut">'+n(d.total)+' players, ranked by Challenge Saber level</p></div><div class="tools"><input type="search" data-q="q" placeholder="Find a player" aria-label="Find a player" value="'+esc(q.q)+'"><select data-q="level" aria-label="Level"><option value="">Every level</option>'+LV.map(function(l){return '<option'+(q.level==l.order?' selected':'')+' value="'+l.order+'">'+esc(l.name)+'</option>'}).join('')+'</select><select data-q="sort" aria-label="Sort by">'+opt({'':'By level',points:'By points',passes:'By passes'},q.sort)+'</select></div></div><div class="rows">'+(d.players.map(function(p){return '<a class="row pl'+(p.id===who()?' me':'')+'" href="#/player/'+p.id+'"><span class="pos">'+p.rank+'</span>'+chip(p.lvl,p.color)+img(p.avatar,'av')+'<span class="nm">'+esc(p.name)+'<small>'+esc(p.country)+'</small></span><span class="num">'+n(p.passes)+' <small class="mut">passes</small></span><span class="num">'+n(p.points)+' <small class="mut">cpp</small></span></a>'}).join('')||empty('No players found','Try another name or level.'))+'</div>'+pager(d,'/',q)})},
- maps:function(a,q){return api('/maps?'+qs(q)).then(function(d){var l=LV.filter(function(x){return x.order==q.level})[0];return '<div class="top"><div><h1>'+(l?esc(l.name)+' maps':'Ranked maps')+'</h1><p class="mut">'+n(d.total)+' maps'+(l?'. Pass one to earn '+esc(l.name)+'.':'')+'</p></div><div class="tools"><input type="search" data-q="q" placeholder="Song, mapper or !bsr" aria-label="Search maps" value="'+esc(q.q)+'"><select data-q="cat" aria-label="Category">'+'<option value="">All categories</option>'+opt(CATS,q.cat)+'</select><select data-q="sort" aria-label="Sort by">'+opt({'':'Easiest first','-level':'Hardest first','-nps':'Fastest','length':'Shortest','new':'Newest'},q.sort)+'</select>'+(l?'<a class="btn alt" href="/api/level/'+l.id+'/playlist">Get playlist</a>':'')+'</div></div><div class="rows">'+(d.maps.map(function(m){return mapRow(m)}).join('')||empty('No maps found','Clear a filter or search for something else.'))+'</div>'+pager(d,'/maps',q)})},
- map:function(a,q){return api('/map/'+a+'?page='+(q.page||1)).then(function(d){var m=d.map;return '<div class="hero">'+cover(m,'big')+chip(m.lvl,m.color)+'<div><h1>'+esc(m.name)+'</h1><p class="mut">'+esc(m.artist)+', mapped by '+esc(m.mapper)+'</p><div class="stats"><span><b>'+esc(diff(m.diff))+'</b><span class="mut">'+esc(m.cats.join(', ')||m.mode)+'</span></span><span><b>'+m.nps.toFixed(2)+'</b><span class="mut">notes a second</span></span><span><b>'+Math.round(m.bpm)+'</b><span class="mut">BPM</span></span><span><b>'+dur(m.dur)+'</b><span class="mut">'+n(m.notes)+' notes</span></span>'+(m.minAcc?'<span><b>'+m.minAcc+'%</b><span class="mut">needed to pass</span></span>':'')+'</div></div></div><div class="tools">'+(m.bsr?'<a class="btn" href="beatsaver://'+esc(m.bsr)+'">Install map</a><a class="btn alt" href="https://beatsaver.com/maps/'+esc(m.bsr)+'">BeatSaver</a>':'')+(m.bl?'<a class="btn alt" href="https://beatleader.com/leaderboard/global/'+esc(m.bl)+'">BeatLeader</a>':'')+'</div>'+(m.review?'<p class="mut sm" style="margin-top:14px">Passes on this map are checked by the Challenge Saber team before they count.</p>':'')+'<section><h2>Leaderboard</h2><div class="rows">'+(d.board.rows.map(function(s){return '<a class="row sc'+(s.id===who()?' me':'')+'" href="#/player/'+s.id+'"><span class="pos">'+(s.status==='pass'?s.rank:'-')+'</span>'+img(s.avatar,'av')+chip(s.lvl,s.color,'s')+'<span class="nm">'+esc(s.name)+'<small>'+ago(s.at)+(s.status==='pending'?', waiting for review':s.status==='invalid'?', does not count as a pass':'')+'</small></span><span class="mut sm">'+esc(s.mods)+'</span><span class="num"><b>'+(s.acc==null?n(s.score):s.acc.toFixed(2)+'%')+'</b></span><span class="num mut">'+(s.fc?'FC':s.miss+' miss')+'</span></a>'}).join('')||empty('No passes yet','Be the first one on this board.'))+'</div>'+pager(d.board,'/map/'+a,q)+'</section>'})},
- player:function(a){return api('/player/'+a).then(function(p){return '<div class="hero">'+img(p.avatar,'big')+chip(p.lvl,p.color)+'<div><h1>'+esc(p.name)+'</h1><div class="stats"><span><b>#'+p.rank+'</b><span class="mut">by level</span></span><span><b>'+n(p.passes)+'</b><span class="mut">passes</span></span><span><b>'+n(p.points)+'</b><span class="mut">cpp</span></span>'+(p.next?'<span><b style="color:'+p.next.color+'">'+esc(p.next.name)+'</b><span class="mut">next, one pass away</span></span>':'')+'</div></div>'+(p.id===who()?'<a class="btn" href="#/next">What to pass next</a>':'')+'</div><div class="cats">'+Object.keys(CATS).map(function(c){var l=p.cats[c]||0,f=LV.filter(function(x){return x.order===l})[0];return '<div class="cat">'+(l?chip(l,f?f.color:'#8b93a7','s'):'<span class="lv s none">0</span>')+esc(CATS[c])+'</div>'}).join('')+'</div>'+(p.id===who()?account():'')+'<section><h2>Hardest passes</h2><div class="rows">'+(p.best.map(function(m){return mapRow(m,m)}).join('')||empty('No passes yet','Passes show up here after GuildSaber picks them up from BeatLeader or ScoreSaber.'))+'</div></section>'})},
- next:function(){if(!who())return Promise.resolve(signin('Tell us who you are first, then we can look at your passes.'));app.innerHTML='<p class="mut">Looking through your passes...</p>';return api('/suggest/'+who()).then(function(d){var K={'level-up':'Levels you up','warm-up':'Warm-up',stretch:'Stretch'};return '<h1>What to pass next</h1><p class="say" style="margin-top:12px">'+esc(d.summary)+'</p><p class="mut sm" style="margin-top:8px">'+(d.ai?'Picked by AI from your passes. Pass chances are estimates.':'Picked from your passes. Pass chances are estimates.')+'</p><div class="picks">'+d.picks.map(function(m){return '<div class="pick"><a class="h" href="#/map/'+m.id+'">'+cover(m)+'<span class="nm" style="flex:1">'+esc(m.name)+'<small>'+esc(m.cats.join(', '))+' / '+m.nps.toFixed(1)+' nps / '+dur(m.dur)+'</small></span>'+chip(m.lvl,m.color)+'</a><p class="why">'+esc(m.why)+'</p><div class="meter" style="--c:'+m.color+'"><i style="width:'+m.chance+'%"></i></div><div class="f"><span class="mut sm">'+m.chance+'% chance, '+K[m.kind].toLowerCase()+'</span>'+(m.bsr?'<a class="btn alt" href="beatsaver://'+esc(m.bsr)+'">Install</a>':'')+'</div></div>'}).join('')+'</div>'})},
+ '':function(a,q){return api('/players?'+qs(q)).then(function(d){return '<div class="top"><div><h1>Challenge rankings</h1><p class="mut">'+n(d.total)+' players, ranked by Challenge Saber level</p></div><div class="tools"><input type="search" data-q="q" placeholder="Find a player" aria-label="Find a player" value="'+esc(q.q)+'"><select data-q="level" aria-label="Level"><option value="">Every level</option>'+LV.map(function(l){return '<option'+(q.level==l.order?' selected':'')+' value="'+l.order+'">'+esc(l.name)+'</option>'}).join('')+'</select><select data-q="sort" aria-label="Sort by">'+opt({'':'By level',points:'By points',passes:'By passes'},q.sort)+'</select></div></div><div class="rows">'+head('pl',['>#','Level','','Player','>Passes','>CPP'])+(d.players.map(function(p){return '<a class="row pl'+(p.id===who()?' me':'')+'" href="#/player/'+p.id+'"><span class="pos">'+p.rank+'</span>'+chip(p.lvl,p.color)+img(p.avatar,'av')+'<span class="nm">'+esc(p.name)+'<small>'+esc(p.country)+'</small></span><span class="num">'+n(p.passes)+'</span><span class="num">'+n(p.points)+'</span></a>'}).join('')||empty('No players found','Try another name or level.'))+'</div>'+pager(d,'/',q)})},
+ maps:function(a,q){return api('/maps?'+qs(q)).then(function(d){var l=LV.filter(function(x){return x.order==q.level})[0];return '<div class="top"><div><h1>'+(l?esc(l.name)+' maps':'Ranked maps')+'</h1><p class="mut">'+n(d.total)+' maps'+(l?'. Pass one to earn '+esc(l.name)+'.':'')+'</p></div><div class="tools"><input type="search" data-q="q" placeholder="Song, mapper or !bsr" aria-label="Search maps" value="'+esc(q.q)+'"><select data-q="cat" aria-label="Category">'+'<option value="">All categories</option>'+opt(CATS,q.cat)+'</select><select data-q="sort" aria-label="Sort by">'+opt({'':'Easiest first','-level':'Hardest first','-nps':'Fastest','length':'Shortest','new':'Newest'},q.sort)+'</select>'+(l?'<a class="btn alt" href="/api/level/'+l.id+'/playlist">Get playlist</a>':'')+'</div></div><div class="rows">'+MH+(d.maps.map(function(m){return mapRow(m)}).join('')||empty('No maps found','Clear a filter or search for something else.'))+'</div>'+pager(d,'/maps',q)})},
+ map:function(a,q){return api('/map/'+a+'?page='+(q.page||1)).then(function(d){var m=d.map;return '<div class="hero">'+cover(m,'big')+chip(m.lvl,m.color)+'<div><h1>'+esc(m.name)+'</h1><p class="mut">'+esc(m.artist)+', mapped by '+esc(m.mapper)+'</p><div class="stats"><span><b>'+esc(diff(m.diff))+'</b><span class="mut">'+esc(m.cats.join(', ')||m.mode)+'</span></span><span><b>'+m.nps.toFixed(2)+'</b><span class="mut">notes a second</span></span><span><b>'+Math.round(m.bpm)+'</b><span class="mut">BPM</span></span><span><b>'+dur(m.dur)+'</b><span class="mut">'+n(m.notes)+' notes</span></span>'+(m.minAcc?'<span><b>'+m.minAcc+'%</b><span class="mut">needed to pass</span></span>':'')+'</div></div></div><div class="tools">'+(m.bsr?'<a class="btn" href="beatsaver://'+esc(m.bsr)+'">Install map</a><a class="btn alt" href="https://beatsaver.com/maps/'+esc(m.bsr)+'">BeatSaver</a>':'')+(m.bl?'<a class="btn alt" href="https://beatleader.com/leaderboard/global/'+esc(m.bl)+'">BeatLeader</a>':'')+'</div>'+(m.review?'<p class="mut sm" style="margin-top:14px">Passes on this map are checked by the Challenge Saber team before they count.</p>':'')+'<section><h2>Leaderboard</h2><div class="rows">'+head('sc',['>#','','Level','Player','Mods','>Accuracy','>Misses'])+(d.board.rows.map(function(s){return '<a class="row sc'+(s.id===who()?' me':'')+'" href="#/player/'+s.id+'"><span class="pos">'+(s.status==='pass'?s.rank:'-')+'</span>'+img(s.avatar,'av')+chip(s.lvl,s.color,'s')+'<span class="nm">'+esc(s.name)+'<small>'+ago(s.at)+(s.status==='pending'?', waiting for review':s.status==='invalid'?', does not count as a pass':'')+'</small></span><span class="mut sm">'+esc(s.mods)+'</span><span class="num"><b>'+(s.acc==null?n(s.score):s.acc.toFixed(2)+'%')+'</b></span><span class="num mut">'+(s.fc?'FC':s.miss)+'</span></a>'}).join('')||empty('No passes yet','Be the first one on this board.'))+'</div>'+pager(d.board,'/map/'+a,q)+'</section>'})},
+ player:function(a){return api('/player/'+a).then(function(p){return '<div class="hero">'+img(p.avatar,'big')+chip(p.lvl,p.color)+'<div><h1>'+esc(p.name)+'</h1><div class="stats"><span><b>#'+p.rank+'</b><span class="mut">by level</span></span><span><b>'+n(p.passes)+'</b><span class="mut">passes</span></span><span><b>'+n(p.points)+'</b><span class="mut">cpp</span></span>'+(p.next?'<span><b style="color:'+p.next.color+'">'+esc(p.next.name)+'</b><span class="mut">next, one pass away</span></span>':'')+'</div></div>'+(p.id===who()?'<a class="btn" href="#/next">What to pass next</a>':'')+'</div><div class="cats">'+Object.keys(CATS).map(function(c){var l=p.cats[c]||0,f=LV.filter(function(x){return x.order===l})[0];return '<div class="cat">'+chip(l,'','s')+esc(CATS[c])+'</div>'}).join('')+'</div>'+(p.id===who()?account():'')+'<section><h2>Hardest passes</h2><div class="rows">'+head('mp',['Level','','Map','Category','>Accuracy','>Length'])+(p.best.map(function(m){return mapRow(m,m)}).join('')||empty('No passes yet','Passes show up here after GuildSaber picks them up from BeatLeader or ScoreSaber.'))+'</div></section>'})},
+ next:function(){if(!who())return Promise.resolve(signin('Tell us who you are first, then we can look at your passes.'));app.innerHTML='<p class="mut">Looking through your passes...</p>';return api('/suggest/'+who()).then(function(d){var K={'level-up':'Levels you up','warm-up':'Warm-up',stretch:'Stretch'};return '<h1>What to pass next</h1><p class="say" style="margin-top:12px">'+esc(d.summary)+'</p><p class="mut sm" style="margin-top:8px">'+(d.ai?'Picked by AI from your passes. Pass chances are estimates.':'Picked from your passes. Pass chances are estimates.')+'</p><div class="picks">'+d.picks.map(function(m){return '<div class="pick"><a class="h" href="#/map/'+m.id+'">'+chip(m.lvl)+cover(m)+'<span class="nm">'+esc(m.name)+'<small>'+esc(m.cats.join(', '))+' / '+m.nps.toFixed(1)+' nps / '+dur(m.dur)+'</small></span></a><p class="why">'+esc(m.why)+'</p><div><div class="meter" style="--c:'+m.color+'"><i style="width:'+m.chance+'%"></i></div><span class="mut sm">'+m.chance+'%, '+K[m.kind].toLowerCase()+'</span></div>'+(m.bsr?'<a class="btn alt" href="beatsaver://'+esc(m.bsr)+'">Install</a>':'<span></span>')+'</div>'}).join('')+'</div>'})},
  signin:function(){return Promise.resolve(signin(''))},
  link:function(a){if(!me.signedIn)return Promise.resolve('<div class="note"><h1>Link your game</h1><p>Sign in with BeatLeader first, then come back to approve this code.</p>'+(me.oauth?'<a class="btn" href="/auth/login?next='+encodeURIComponent('/#/link/'+a)+'">Sign in with BeatLeader</a>':'<p class="mut">BeatLeader sign-in is not switched on yet.</p>')+'</div>');return Promise.resolve('<div class="note"><h1>Link your game</h1><p>Is this the code showing in Beat Saber right now?</p><span class="code">'+esc(a)+'</span><p class="mut">This signs that copy of the game in as '+esc(me.name)+'. If you did not start this in the game, close this page.</p><button class="btn" data-act="approve" data-v="'+esc(a)+'">Yes, link it</button></div>')},
  mod:function(){return Promise.resolve('<h1>PC mod</h1><p class="say" style="margin:12px 0 22px">See this board next to every map in Beat Saber, in your own level colour, with your picks for what to pass next.</p><a class="btn" href="https://github.com/iamgage/The-Challnge-Board/releases">Download the mod</a><p class="mut" style="margin-top:12px">Still in testing. The first release will appear on that page.</p><section><h2>Install</h2><ol><li>Install BSIPA, SiraUtil, BeatSaberMarkupLanguage, SongCore and LeaderboardCore with your mod manager.</li><li>Put ChallengeBoard.dll in your Beat Saber Plugins folder.</li><li>Pick a map and use the arrows beside the leaderboard to switch to The Challenge Board.</li></ol></section><section><h2>How scores get here</h2><p style="max-width:62ch">Play with the BeatLeader or ScoreSaber mod installed. GuildSaber reads your scores from them, checks them against the Challenge Saber rules, and this board follows.</p></section>')}
