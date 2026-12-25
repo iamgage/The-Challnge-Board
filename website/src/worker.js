@@ -167,7 +167,7 @@ async function passes(env, id) {
 /* ---------- cheese: hitting the notes with tiny swings ----------
    Accuracy alone can't tell, because misses lower it too. So take the combo multiplier lost to misses back out,
    which leaves the average points per hit (0 to 115). Real swings land around 80 to 105. */
-const CHEESE = 50;
+const CHEESE = 30; // fast Vibro drops even Lvl 34 players to 35-50, so only flag what is far below that
 const MULT = new Map();
 function multLeft(rate) { // share of the maximum multiplier you keep when misses are spread evenly
   const k = Math.min(900, Math.max(0, Math.round(rate * 1000))); if (!k) return 1;
