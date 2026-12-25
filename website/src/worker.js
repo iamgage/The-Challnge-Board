@@ -9,10 +9,12 @@ const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const AI_PER_DAY = 60;                       // keeps Workers AI inside the free allowance
 const SESSION_DAYS = 90;
 
+// Changes whenever the page does, so tabs left open on an old version know to reload
+let V = 5381; for (let i = 0; i < HTML.length; i++) V = (V * 33 ^ HTML.charCodeAt(i)) >>> 0; V = V.toString(36);
 const now = () => Math.floor(Date.now() / 1000);
 class Err extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, ttl = 0, status = 200) => new Response(JSON.stringify(data), { status, headers: {
-  'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff',
+  'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'x-page': V,
   'cache-control': ttl ? 'public, max-age=' + ttl : 'no-store' } });
 const int = (v, d, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
@@ -435,7 +437,7 @@ export default {
       if (url.pathname === '/auth/callback') return await callback(req, url, env);
       if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
       const n = rnd(16);
-      return new Response(HTML.replaceAll('__NONCE__', n), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-content-type-options': 'nosniff',
+      return new Response(HTML.replaceAll('__NONCE__', n).replace('__PAGE__', V), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-content-type-options': 'nosniff',
         'content-security-policy': "default-src 'none'; script-src 'nonce-" + n + "'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
     } catch (e) {
       if (!(e instanceof Err)) console.log(e.stack || e.message);

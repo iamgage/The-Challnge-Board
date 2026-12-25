@@ -95,10 +95,10 @@ footer{border-top:1px solid var(--line);padding:20px 0;color:var(--mut);font-siz
 <footer><div class="wrap">Levels, ranked maps and passes come from <a href="https://dev.guildsaber.com/guilds/1">Challenge Saber on GuildSaber</a>. Not affiliated with GuildSaber, BeatLeader or ScoreSaber.</div></footer>
 <script nonce="__NONCE__">
 'use strict';
-var app=document.getElementById('app'),LV=[],CATS={},me={signedIn:false},my=null,run=0;
+var PAGE='__PAGE__',stale='',app=document.getElementById('app'),LV=[],CATS={},me={signedIn:false},my=null,run=0;
 var store={get:function(){try{return localStorage.getItem('cb_player')}catch(e){return null}},set:function(v){try{v?localStorage.setItem('cb_player',v):localStorage.removeItem('cb_player')}catch(e){}}};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
-function api(p,body){return fetch('/api'+p,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Request failed');return j})})}
+function api(p,body){return fetch('/api'+p,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){var v=r.headers.get('x-page');if(v&&v!==PAGE&&r.headers.get('cache-control')==='no-store')stale=v;return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Request failed');return j})})}
 function ink(h){var n=parseInt(h.slice(1),16),f=function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)>.2?'#10131c':'#ffffff'}
 function chip(l,c,k){return l==null||!l?'<span class="lv none '+(k||'')+'" title="'+(l==null?'Level loading':'No level yet')+'">-</span>':'<img class="lv '+(k||'')+'" src="/badge/'+(+l)+'" alt="Level '+(+l)+'" title="Level '+(+l)+'">'}
 function img(u,c){return /^https:\/\//.test(u||'')?'<img class="'+c+'" src="'+esc(u)+'" alt="" loading="lazy">':'<span class="'+c+'"></span>'}
@@ -135,7 +135,9 @@ function opt(o,v){return Object.keys(o).map(function(k){return '<option value="'
 function signin(t){return '<div class="note"><h1>Sign in</h1>'+(t?'<p>'+t+'</p>':'')+(me.oauth?'<a class="btn" href="/auth/login?next='+encodeURIComponent('/#/next')+'">Sign in with BeatLeader</a><p class="mut">Or just look up a profile:</p>':'<p class="mut">BeatLeader sign-in is not switched on yet. You can still open your profile by pasting your BeatLeader link.</p>')+'<form data-act="find"><input name="bl" required placeholder="beatleader.com/u/..." aria-label="BeatLeader profile link or ID"><button class="btn'+(me.oauth?' alt':'')+'">Open profile</button></form><p class="mut" id="msg" role="alert"></p></div>'}
 function account(){if(!me.signedIn)return '<p style="margin-bottom:26px"><button class="btn alt" data-act="out">Stop using this profile</button></p>';return '<div class="note" style="margin-bottom:30px"><p>Signed in with BeatLeader as '+esc(me.name)+'. '+(me.ss?'<a href="https://scoresaber.com/u/'+esc(me.ss)+'">ScoreSaber linked</a>.':'')+'</p><div class="tools">'+(me.ss?'<button class="btn alt" data-act="ssoff">Unlink ScoreSaber</button>':'<button class="btn alt" data-act="ss">Link ScoreSaber</button>')+'<button class="btn alt" data-act="out">Sign out</button></div><p class="mut" id="msg" role="alert"></p></div>'}
 function parse(){var h=location.hash.replace(/^#\/?/,'').split('?'),s=h[0].split('/');return {r:s[0],a:s[1]?decodeURIComponent(s[1]):'',q:Object.fromEntries(new URLSearchParams(h[1]||''))}}
-function go(keep){var x=parse(),t=++run,f=pages[x.r];if(!f){location.hash='#/';return}
+function fresh(){if(!stale)return false;try{if(sessionStorage.getItem('cb_page')===stale)return false;sessionStorage.setItem('cb_page',stale)}catch(e){return false}location.reload();return true}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)api('/me').then(fresh).catch(function(){})});
+function go(keep){if(fresh())return;var x=parse(),t=++run,f=pages[x.r];if(!f){location.hash='#/';return}
  if((x.r==='map'||x.r==='player')&&!/^\d+$/.test(x.a)){location.hash='#/';return}
  document.querySelectorAll('.bar nav a').forEach(function(a){a.classList.toggle('on',a.dataset.r===x.r)});ladder(x.r==='maps'?x.q.level:null);
  if(!keep)app.innerHTML='<p class="mut">Loading...</p>';
