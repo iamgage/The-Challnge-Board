@@ -3,7 +3,7 @@
   "id": "ChallengeBoard",
   "name": "The Challenge Board",
   "author": "gagecorduck",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A leaderboard for Challenge Saber maps in your own level colour, with picks for what to pass next.",
   "gameVersion": "1.40.8",
   "dependsOn": {

@@ -198,7 +198,7 @@ function cleanLevels(L, all, p, cutOff) {
 }
 
 /* ---------- maps ---------- */
-const mapOut = (m, L) => ({ id: m.id, lvl: m.lvl, color: colorOf(L, m.lvl), cats: m.cats.split(',').filter(Boolean).map(c => CATS[c]).filter(Boolean), name: m.name, artist: m.artist, mapper: m.mapper,
+const mapOut = (m, L) => ({ id: m.id, lvl: m.lvl, color: colorOf(L, m.lvl), cats: m.cats.split(',').filter(Boolean).map(c => CATS[c]).filter(Boolean), name: String(m.name || '').replace(/\s+/g, ' ').trim(), artist: m.artist, mapper: m.mapper,
   hash: m.hash, bsr: m.bsr, mode: m.mode, diff: m.diff, nps: m.nps, bpm: m.bpm, dur: m.dur, notes: m.notes, bl: m.bl, review: !!m.nc, minAcc: m.min_acc });
 async function listMaps(env, q) {
   const L = await levels(env), w = [], b = [], page = int(q.get('page'), 1, 1, 9999), size = 24;
@@ -244,10 +244,10 @@ const getMap = async (env, id) => { const m = await env.DB.prepare('SELECT * FRO
 
 /* ---------- suggestions: a skill model shortlists, the AI picks and explains ---------- */
 const avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-async function suggest(env, id, cat) {
+async function suggest(env, id, cat, skip = []) { // skip: maps the player has already been shown, when they ask for more
   const [L, p, ps] = await Promise.all([levels(env), getPlayer(env, id), passes(env, id)]);
   const sig = p.lvl + ':' + ps.length + ':' + ps.reduce((a, x) => Math.max(a, x[4]), 0), key = 'sug:' + id + (cat ? ':' + cat : ''), old = await kvGet(env, key);
-  if (old) { const o = JSON.parse(old.v); if (o.sig === sig && now() - old.at < (o.ai ? 86400 : 1800)) return o; }
+  if (old && !skip.length) { const o = JSON.parse(old.v); if (o.sig === sig && now() - old.at < (o.ai ? 86400 : 1800)) return o; }
   const done = new Set(ps.filter(x => x[1]).map(x => x[0])), tried = new Set(ps.filter(x => !x[1]).map(x => x[0]));
   const mine = (await env.DB.prepare('SELECT id,lvl,cats,nps,dur FROM maps WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...done])).all()).results.sort((a, b) => b.lvl - a.lvl);
   const near = cat ? mine.filter(m => m.cats.includes(',' + cat + ',')) : mine;
@@ -260,7 +260,7 @@ async function suggest(env, id, cat) {
   const ahead = orders.filter(o => o > base).slice(0, 3), want = [base, ...ahead].filter(Boolean);
   const pool = (await env.DB.prepare('SELECT * FROM maps WHERE lvl IN (SELECT value FROM json_each(?)) AND cats LIKE ?').bind(JSON.stringify(want), cat ? '%,' + cat + ',%' : '%').all()).results;
   const longest = avg(near.slice(0, 20).map(m => m.dur)) || 180;
-  const scored = pool.filter(m => !done.has(m.id)).map(m => {
+  const seen = new Set(skip), scored = pool.filter(m => !done.has(m.id) && !seen.has(m.id)).map(m => {
     const cs = m.cats.split(',').filter(c => CATS[c]), k = cs.map(c => skill[c] == null ? base - 1.5 : skill[c]);
     const s = k.length ? avg(k) : base, sp = avg(cs.map(c => speed[c]).filter(Boolean)) || m.nps;
     let x = 0.6 * ((s + base) / 2 - m.lvl) + 0.8 - 0.15 * Math.max(0, m.nps - sp) - 0.4 * Math.max(0, m.dur / longest - 1.4) + (tried.has(m.id) ? 0.3 : 0);
@@ -280,7 +280,7 @@ async function suggest(env, id, cat) {
   const out = { sig, ai: false, player: p, summary: picks.length ? (ahead[0] ? 'You are Lvl ' + base + inCat + '. Pass any one Lvl ' + ahead[0] + (cat ? ' ' + CATS[cat] : '') + ' map to level up.' : 'You have reached the top level.') + (strong.length && !cat ? ' Your strongest category is ' + strong[0].split(' ')[0] + '.' : '') : 'No unpassed maps found near your level yet.', skills: Object.fromEntries(Object.entries(skill).map(([c, v]) => [CATS[c], +v.toFixed(1)])), picks };
   if (env.AI && picks.length) {
     const day = 'ai:' + new Date().toISOString().slice(0, 10), used = await kvGet(env, day), n = used ? JSON.parse(used.v) : 0;
-    if (n < AI_PER_DAY) try {
+    if (n < (skip.length ? AI_PER_DAY / 2 : AI_PER_DAY)) try { // asking for more can't use up everyone's first picks
       await kvSet(env, day, n + 1);
       const facts = picks.map(m => [m.id, m.name.slice(0, 50), 'Lvl ' + m.lvl, m.cats.join('/'), m.nps.toFixed(1) + ' nps', Math.round(m.dur) + 's', m.kind, 'estimated pass chance ' + m.chance + '%'].join(' | ')).join('\n');
       const r = await env.AI.run(MODEL, { max_tokens: 900, temperature: 0.4, messages: [
@@ -294,7 +294,7 @@ async function suggest(env, id, cat) {
       else { out.picks = chosen; out.summary = String(a.summary).slice(0, 400); out.ai = true; }
     } catch (e) { console.log('AI failed: ' + e.message); }
   }
-  await kvSet(env, key, out);
+  if (skip.length) out.picks = out.picks.slice(0, 8); else await kvSet(env, key, out);
   return out;
 }
 
@@ -420,7 +420,7 @@ async function api(req, url, env) {
     const best = pick.filter(r => full.has(r.id)).map(r => ({ ...mapOut(full.get(r.id), L), acc: r.max_score ? r.x[2] / r.max_score * 100 : null, rank: r.x[3], at: r.x[4], cheese: r.cheese, cut: r.cut == null ? null : Math.round(r.cut) }));
     return json({ ...pl, best, page, pages, total: list.length, clean: { ...cleanLevels(L, all, pl, ps.length >= 1200), cheesed: all.filter(r => r.cheese).length } });
   }
-  if ((m = p.match(/^\/suggest\/(\d{1,9})$/))) return json(await suggest(env, +m[1], CATS[q.get('cat')] ? q.get('cat') : ''));
+  if ((m = p.match(/^\/suggest\/(\d{1,9})$/))) return json(await suggest(env, +m[1], CATS[q.get('cat')] ? q.get('cat') : '', (q.get('skip') || '').slice(0, 4000).split(',').map(Number).filter(x => Number.isInteger(x) && x > 0)));
   if ((m = p.match(/^\/map\/(\d{1,9})$/))) { const r = await getMap(env, +m[1]); return json({ map: mapOut(r, await levels(env)), board: await mapBoard(env, r, int(q.get('page'), 1, 1, 9999), 25) }, 30); }
   if (p === '/mod/map') { // one call for the in-game panel
     const v = await env.DB.prepare('SELECT m.* FROM ver v JOIN maps m ON m.id=v.map_id WHERE v.hash=? AND v.mode=? AND v.diff=?').bind(String(q.get('hash') || '').toLowerCase(), q.get('mode') || 'Standard', q.get('diff') || '').first();

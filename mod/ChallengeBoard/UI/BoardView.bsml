@@ -1,16 +1,18 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:schemaLocation='https://monkeymanboy.github.io/BSML-Docs/ https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
   <vertical horizontal-fit='PreferredSize' vertical-fit='PreferredSize' pref-width='84' pref-height='62' anchor-pos-y='2' spacing='0.5' child-expand-height='false' child-control-height='true' child-align='UpperCenter'>
-    <horizontal pref-height='5' pref-width='84' spacing='1.5' child-expand-width='false'>
+    <horizontal pref-height='5' pref-width='84' spacing='0.8' child-expand-width='false'>
       <horizontal pref-width='17'><clickable-text id='tab-board' text='Leaderboard' on-click='show-board' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
       <horizontal pref-width='12'><clickable-text id='tab-players' text='Players' on-click='show-players' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
       <horizontal pref-width='19'><clickable-text id='tab-next' text='What to pass' on-click='show-next' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='8'><clickable-text id='prev' text='Prev' on-click='prev' font-size='3.4' align='Right' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='12'><text id='page' text='' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='8'><clickable-text id='more' text='Next' on-click='more' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='4'><clickable-text id='prev' text='&lt;' on-click='prev' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Previous page' /></horizontal>
+      <macro.for-each hosts='pages'>
+        <horizontal pref-width='4'><clickable-text id='number' text='' on-click='go' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
+      </macro.for-each>
+      <horizontal pref-width='4'><clickable-text id='more' text='&gt;' on-click='more' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Next page' /></horizontal>
     </horizontal>
     <horizontal pref-height='3.8' pref-width='84' spacing='1.5' child-expand-width='false'>
       <horizontal pref-width='54'><text id='status' text='Pick a map' font-size='2.9' align='Left' overflow-mode='Ellipsis' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='14'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' hover-hint='Jump to your own score' /></horizontal>
+      <horizontal pref-width='14'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
       <horizontal pref-width='12'><clickable-text id='refresh' text='Refresh' on-click='refresh' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
     </horizontal>
     <horizontal id='filters' active='false' pref-height='3.8' pref-width='84' spacing='1' child-expand-width='false'>
@@ -40,7 +42,10 @@
             <text id='why' text='' font-size='2.4' align='Left' word-wrapping='true' />
           </vertical>
           <vertical pref-width='16' child-expand-height='false' child-control-height='true' child-align='MiddleCenter'>
-            <text id='chance' text='' font-size='2.6' align='Center' word-wrapping='false' />
+            <horizontal pref-width='16' pref-height='3.6' spacing='0.5' child-expand-width='false'>
+              <horizontal pref-width='8'><text id='chance' text='' font-size='2.7' align='Center' word-wrapping='false' hover-hint='Estimated chance that you pass it' /></horizontal>
+              <horizontal pref-width='7'><clickable-text id='skip' text='Skip' on-click='skip' font-size='2.7' align='Center' word-wrapping='false' hover-hint='Hide this map and find another' /></horizontal>
+            </horizontal>
             <button id='get' text='Get map' on-click='get' pref-width='16' pref-height='6' font-size='3' />
           </vertical>
         </horizontal>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -37,9 +38,31 @@ namespace ChallengeBoard
             try { if (ShowCustomLevels()) await Task.Delay(250); }
             catch (Exception e) { Plugin.Log.Warn($"Could not switch to Custom Levels: {e.Message}"); }
 
-            if (_levels == null || !_levels.isActiveAndEnabled) return; // left the song list while waiting
-            _levels.SelectLevel(level);
-            // opens the song page even when a search or filter keeps the map out of the visible list
+            // The game, or a sorting mod, can redraw the list just after this and land on another map.
+            // Keep checking until ours has stayed open for a moment.
+            var picks = 0;
+            for (int i = 0, steady = 0; i < 20 && steady < 4; i++)
+            {
+                if (_levels == null || !_levels.isActiveAndEnabled) return; // left the song list while waiting
+                if (picks > 0 && _levels.beatmapLevel?.levelID == level.levelID) steady++;
+                else
+                {
+                    steady = 0;
+                    if (++picks > 5) break;
+                    Select(level);
+                }
+                await Task.Delay(150);
+            }
+            if (_levels != null && _levels.isActiveAndEnabled && _levels.beatmapLevel?.levelID != level.levelID)
+                throw new BoardException("The song list was busy. Press Go to map again.");
+        }
+
+        private void Select(BeatmapLevel level)
+        {
+            // asking the list for a map that a search or filter is hiding can highlight a different one
+            var table = Field(Field(_levels, "_levelCollectionViewController"), "_levelCollectionTableView");
+            if (Field(table, "_beatmapLevels") is IEnumerable<BeatmapLevel> shown && shown.Any(l => l.levelID == level.levelID)) _levels.SelectLevel(level);
+            // opens the song page even when the map is not in the visible list
             Call(_levels, "HandleLevelCollectionViewControllerDidSelectLevel", null, level);
         }
 

@@ -17,7 +17,7 @@ namespace ChallengeBoard
 
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(2) };
 
-        public MapInstaller() => _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.3.0");
+        public MapInstaller() => _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.4.0");
 
         public bool Has(string hash) => SongCore.Collections.songWithHashPresent(hash.ToUpperInvariant());
 

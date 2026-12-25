@@ -15,6 +15,8 @@ namespace ChallengeBoard
         public virtual string Server { get; set; } = "https://challenge-board.gagecorduckstreams.workers.dev";
         /// <summary>The level you had last time, so the mod can tell when you level up.</summary>
         public virtual int LastLevel { get; set; }
+        /// <summary>Map ids you skipped on What to pass, newest last.</summary>
+        public virtual string Skipped { get; set; } = "";
     }
 
     [Plugin(RuntimeOptions.SingleStartInit), NoEnableDisable]

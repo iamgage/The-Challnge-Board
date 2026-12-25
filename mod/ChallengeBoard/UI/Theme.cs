@@ -23,6 +23,8 @@ namespace ChallengeBoard.UI
             bg.ApplyAlpha(alpha);
         }
 
+        public static string Short(string s, int max) => s.Length <= max ? s : s.Substring(0, max - 2).TrimEnd() + "..";
+
         public static string Diff(string diff) => diff == "ExpertPlus" ? "Expert+" : diff;
 
         /// <summary>Player and song names are typed by other people, so stop them from adding text formatting.</summary>

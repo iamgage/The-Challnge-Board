@@ -30,6 +30,24 @@ namespace ChallengeBoard.UI
         }
     }
 
+    internal class PageView
+    {
+        [UIComponent("number")] private readonly ClickableText _text = null!;
+        private readonly Action<int> _onGo;
+        private int _page;
+
+        public PageView(Action<int> onGo) => _onGo = onGo;
+
+        [UIAction("go")] private void Go() { if (_page > 0) _onGo(_page); }
+
+        public void Show(int page, bool on, Color accent)
+        {
+            _page = on ? 0 : page;
+            _text.text = page == 0 ? "" : on ? $"<b>{page}</b>" : page.ToString();
+            _text.DefaultColor = on ? accent : Theme.Muted;
+        }
+    }
+
     internal class ScoreRowView
     {
         [UIObject("row")] private readonly GameObject _row = null!;
@@ -99,19 +117,23 @@ namespace ChallengeBoard.UI
         [UIComponent("name")] private readonly TextMeshProUGUI _name = null!;
         [UIComponent("why")] private readonly TextMeshProUGUI _why = null!;
         [UIComponent("chance")] private readonly TextMeshProUGUI _chance = null!;
+        [UIComponent("skip")] private readonly ClickableText _skip = null!;
         [UIComponent("get")] private readonly Button _get = null!;
         private readonly Pictures _pictures;
-        private readonly Action<Pick> _onPress;
+        private readonly Action<Pick> _onPress, _onSkip;
         private PictureSlot? _coverSlot, _badgeSlot;
         private Pick? _pick;
 
-        public PickRowView(Pictures pictures, Action<Pick> onPress)
+        public PickRowView(Pictures pictures, Action<Pick> onPress, Action<Pick> onSkip)
         {
             _pictures = pictures;
             _onPress = onPress;
+            _onSkip = onSkip;
         }
 
         [UIAction("get")] private void Get() { if (_pick != null) _onPress(_pick); }
+
+        [UIAction("skip")] private void Skip() { if (_pick != null) _onSkip(_pick); }
 
         public void Hide() => _row.SetActive(false);
 
@@ -122,11 +144,11 @@ namespace ChallengeBoard.UI
             Theme.Paint(_row, new Color(0.04f, 0.04f, 0.06f), 0.65f);
             (_coverSlot ??= new PictureSlot(_cover)).Show(_pictures.Cover(p.Hash));
             (_badgeSlot ??= new PictureSlot(_badge)).Show(p.Lvl is > 0 ? _pictures.Badge(p.Lvl.Value) : null);
-            _name.text = $"{Theme.Plain(p.Name)}  <size=75%><color=#9aa3ba>{Theme.Diff(p.Diff)}, {string.Join("/", p.Cats)}</color></size>";
+            _name.text = $"{Theme.Plain(Theme.Short(p.Name, 30))}  <size=75%><color=#9aa3ba>{Theme.Diff(p.Diff)}, {string.Join("/", p.Cats)}, by {Theme.Plain(Theme.Short(p.Mapper, 24))}</color></size>";
             _why.text = Theme.Plain(p.Why);
             _why.color = new Color(0.8f, 0.83f, 0.9f);
-            _chance.text = $"~{p.Chance}% chance";
-            _chance.color = Theme.Muted;
+            _chance.text = $"~{p.Chance}%";
+            _chance.color = _skip.DefaultColor = Theme.Muted;
             _get.interactable = !busy;
             var label = _get.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null) label.text = busy ? "Getting" : installed ? "Go to map" : "Get map";
