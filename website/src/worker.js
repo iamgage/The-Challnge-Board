@@ -391,11 +391,12 @@ async function api(req, url, env) {
     const cat = CATS[q.get('cat')] ? q.get('cat') : '', show = q.get('show'), good = new Map(ps.filter(x => x[1] === 1).map(x => [x[0], x]));
     const all = (await env.DB.prepare('SELECT id,lvl,cats,notes,max_score FROM maps WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...good.keys()])).all()).results
       .map(r => { const x = good.get(r.id), cut = perHit(x[2], r.max_score, x[5], r.notes); return { ...r, x, cut, cheese: cut != null && cut < CHEESE }; });
-    const pick = all.filter(r => (!cat || r.cats.includes(',' + cat + ',')) && (show === 'clean' ? !r.cheese : show === 'cheesed' ? r.cheese : true))
-      .sort((a, b) => b.lvl - a.lvl || b.x[2] / b.max_score - a.x[2] / a.max_score).slice(0, 25);
+    const list = all.filter(r => (!cat || r.cats.includes(',' + cat + ',')) && (show === 'clean' ? !r.cheese : show === 'cheesed' ? r.cheese : true))
+      .sort((a, b) => b.lvl - a.lvl || b.x[2] / b.max_score - a.x[2] / a.max_score);
+    const pages = Math.max(1, Math.ceil(list.length / 25)), page = int(q.get('page'), 1, 1, pages), pick = list.slice((page - 1) * 25, page * 25);
     const full = new Map((await env.DB.prepare('SELECT * FROM maps WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(pick.map(r => r.id))).all()).results.map(r => [r.id, r]));
     const best = pick.filter(r => full.has(r.id)).map(r => ({ ...mapOut(full.get(r.id), L), acc: r.max_score ? r.x[2] / r.max_score * 100 : null, rank: r.x[3], at: r.x[4], cheese: r.cheese, cut: r.cut == null ? null : Math.round(r.cut) }));
-    return json({ ...pl, best, clean: { ...cleanLevels(L, all, pl, ps.length >= 1200), cheesed: all.filter(r => r.cheese).length } });
+    return json({ ...pl, best, page, pages, total: list.length, clean: { ...cleanLevels(L, all, pl, ps.length >= 1200), cheesed: all.filter(r => r.cheese).length } });
   }
   if ((m = p.match(/^\/suggest\/(\d{1,9})$/))) return json(await suggest(env, +m[1], CATS[q.get('cat')] ? q.get('cat') : ''));
   if ((m = p.match(/^\/map\/(\d{1,9})$/))) { const r = await getMap(env, +m[1]); return json({ map: mapOut(r, await levels(env)), board: await mapBoard(env, r, int(q.get('page'), 1, 1, 9999), 25) }, 30); }
