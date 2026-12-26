@@ -1,0 +1,15 @@
+{
+  "_QPVersion": "0.1.1",
+  "name": "The Challenge Board",
+  "id": "challenge-board",
+  "author": "iamgage",
+  "version": "0.1.0",
+  "packageId": "com.beatgames.beatsaber",
+  "packageVersion": "1.40.8_7379",
+  "description": "A leaderboard for challenge maps ranked by guild level: Challenge Saber, BSCC, Tech Saber and Rank Saber.",
+  "modloader": "Scotland2",
+  "dependencies": [],
+  "modFiles": [],
+  "lateModFiles": ["libchallenge-board.so"],
+  "libraryFiles": []
+}

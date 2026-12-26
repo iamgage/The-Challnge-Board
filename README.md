@@ -6,6 +6,7 @@ A Beat Saber leaderboard for challenge maps, ranked by guild level. Works with [
 
 - `mod/` is the PC mod (Beat Saber 1.40.8). It adds a board after BeatLeader and ScoreSaber, coloured to match your level, with profile pictures, level badges, score details, player rankings and a "What to pass" tab that can download a map and take you straight to it, skip the ones you can't pass, and find more. The Playlists tab saves any level's playlist, or only the maps you haven't passed (PlaylistManager shows them in game).
   For Challenge Saber and BSCC it finds you, reads your level and gets playlists with [GuildSaber's own client](https://github.com/GuildSaber/GuildSaber) by Kuurama, and falls back to the website if that doesn't answer. The mod is licensed under the AGPL-3.0, see `mod/LICENSE` and `mod/NOTICE.md`.
+- `quest/` is the standalone Quest mod (Beat Saber 1.40.8), with the same board, players, What to pass, playlists and guilds. New, so expect bugs. See `quest/NOTICE.md` for the licence.
 - `website/` is the Cloudflare Worker behind both the site and the mod.
 
 ## Install the mod
@@ -17,6 +18,14 @@ A Beat Saber leaderboard for challenge maps, ranked by guild level. Works with [
 There is nothing to sign in to in the game: the mod finds you by the Steam or Meta account you play on.
 
 Scores come from the BeatLeader and ScoreSaber mods through GuildSaber, so keep one of those installed.
+
+## Install on Quest
+
+1. Mod Beat Saber 1.40.8 with ModsBeforeFriday or another Scotland2 patcher, and install the BeatLeader mod.
+2. Download the `.qmod` from [Releases](https://github.com/iamgage/The-Challnge-Board/releases) and upload it there. It installs what it needs by itself.
+3. In Solo, press **Challenge Board** under the leaderboard. **Other leaderboards** takes you back.
+
+It finds you by the BeatLeader mod or your Meta account. If it can't, press **Account** and paste your BeatLeader or ScoreSaber profile link.
 
 ## Turn on BeatLeader sign-in for the website
 

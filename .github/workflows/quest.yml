@@ -1,0 +1,79 @@
+name: Build Quest mod
+on:
+  push:
+    paths: ['quest/**', '.github/workflows/quest.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    defaults: { run: { working-directory: quest } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: seanmiddleditch/gha-setup-ninja@v5
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with: { ndk-version: r27c, link-to-sdk: true }
+      - name: Install QPM
+        run: |
+          echo "${{ steps.ndk.outputs.ndk-path }}" > ndkpath.txt
+          mkdir /tmp/qpm && cd /tmp/qpm
+          gh release download v1.5.11 --repo QuestPackageManager/QPM.CLI --pattern '*linux*'
+          for f in *.zip; do [ -e "$f" ] && unzip -oq "$f"; done
+          found=$(find . -type f -name 'qpm*' ! -name '*.zip' ! -name '*.d*' | head -1)
+          sudo install -m 755 "$found" /usr/local/bin/qpm && qpm --version
+      - run: qpm restore --update || qpm restore
+      - name: Build
+        run: |
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake"
+          cmake --build build -j"$(nproc)" -- -k 0
+          cp build/libchallenge-board.so symbols.so
+          "${{ steps.ndk.outputs.ndk-path }}"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip build/libchallenge-board.so
+      - name: Check the headset can load it
+        run: |
+          readelf -d build/libchallenge-board.so | grep NEEDED
+          nm -D --defined-only build/libchallenge-board.so | grep -E ' (setup|late_load)$'
+          ! nm -D --undefined-only build/libchallenge-board.so | grep -i A64Hook
+          # everything it needs has to exist in the oldest mods it accepts, or the game refuses to load it
+          get() { curl -sfL --retry 3 -o /tmp/m.zip "https://github.com/$1" && unzip -oq /tmp/m.zip '*.so' -d /tmp/mods; }
+          get bsq-ports/Quest-BSML/releases/download/v0.4.55/BSML.qmod
+          get QuestPackageManager/Il2CppQuestTypePatching/releases/download/v0.18.3/CustomTypes.qmod
+          get raineaeternal/Quest-SongCore/releases/download/v1.1.26/SongCore.qmod
+          get Fernthedev/paperlog/releases/download/v4.6.4/paper2_scotland2.qmod
+          get RedBrumbler/WebUtils/releases/download/v0.6.7/WebUtils.qmod
+          get bsq-legacy/beatsaber-hook-legacy/releases/download/v6.4.4/beatsaber-hook.qmod
+          find /tmp/mods -name '*.so'
+          sys="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/24"
+          { find /tmp/mods -name '*.so'; ls "$sys"/lib{c,m,dl,log,z}.so extern/libs/libsl2.so; } | xargs -n1 nm -D --defined-only | awk '{print $NF}' | sed 's/@.*//' | sort -u > /tmp/have
+          nm -D --undefined-only build/libchallenge-board.so | awk '$1=="U"{print $2}' | sed 's/@.*//' | sort -u > /tmp/need
+          wc -l < /tmp/need
+          comm -23 /tmp/need /tmp/have > /tmp/missing
+          if [ -s /tmp/missing ]; then echo "::error::Missing in the installed mods"; c++filt < /tmp/missing; exit 1; fi
+          echo "ok everything the mod needs is there"
+      - name: Pack
+        run: |
+          qpm qmod manifest
+          qpm qmod zip ChallengeBoard.qmod
+          # built against the oldest logging library so it loads with that one and with every newer one
+          unzip -oq ChallengeBoard.qmod mod.json -d /tmp/pack && sed -i 's/"=4.6.4"/"^4.6.4"/' /tmp/pack/mod.json
+          grep -F '"^4.6.4"' /tmp/pack/mod.json && ! grep -F '"=' /tmp/pack/mod.json
+          (cd /tmp/pack && zip -q "$OLDPWD/ChallengeBoard.qmod" mod.json)
+          unzip -p ChallengeBoard.qmod mod.json
+          unzip -l ChallengeBoard.qmod
+          test "$(unzip -Z1 ChallengeBoard.qmod | sort | tr '\n' ' ')" = "libchallenge-board.so mod.json "
+      - uses: actions/upload-artifact@v4
+        with: { name: ChallengeBoard-Quest, path: quest/ChallengeBoard.qmod }
+      - uses: actions/upload-artifact@v4
+        with: { name: symbols, path: quest/symbols.so }
+      - name: Attach the qmod to the release
+        if: github.event_name == 'release'
+        run: |
+          for i in $(seq 12); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 10; done
+          cp ChallengeBoard.qmod ChallengeBoard-Quest-1.40.8.qmod
+          gh release upload "$TAG" ChallengeBoard-Quest-1.40.8.qmod --clobber
+        env: { TAG: '${{ github.event.release.tag_name }}' }
