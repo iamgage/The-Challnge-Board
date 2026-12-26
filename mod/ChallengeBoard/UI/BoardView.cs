@@ -37,8 +37,8 @@ namespace ChallengeBoard.UI
         [UIValue("cats")] private List<object> Cats => _cats ??= Enumerable.Range(0, CatSlots).Select(_ => (object)new CatView(PickCat)).ToList();
         [UIValue("lists")] private List<object> Lists => _lists ??= Enumerable.Range(0, ListsPerPage).Select(_ => (object)new PlaylistRowView(_pictures, GetPlaylist)).ToList();
         [UIValue("pages")] private List<object> Pages => _pages ??= Enumerable.Range(0, PageNumbers).Select(_ => (object)new PageView(GoPage)).ToList();
-        [UIValue("guilds-left")] private List<object> GuildsLeft => _left ??= Enumerable.Range(0, GuildRows).Select(_ => (object)new GuildView(PickGuild)).ToList();
-        [UIValue("guilds-right")] private List<object> GuildsRight => _right ??= Enumerable.Range(0, GuildRows).Select(_ => (object)new GuildView(PickGuild)).ToList();
+        [UIValue("guilds-left")] private List<object> GuildsLeft => _left ??= Enumerable.Range(0, GuildRows).Select(_ => (object)new GuildView(_pictures, PickGuild)).ToList();
+        [UIValue("guilds-right")] private List<object> GuildsRight => _right ??= Enumerable.Range(0, GuildRows).Select(_ => (object)new GuildView(_pictures, PickGuild)).ToList();
         private List<object>? _rows, _picks, _cats, _pages, _lists, _left, _right;
 
         [UIParams] private readonly BSMLParserParams _events = null!;
@@ -52,6 +52,7 @@ namespace ChallengeBoard.UI
         [UIComponent("tab-next")] private readonly ClickableText _tabNext = null!;
         [UIComponent("tab-playlists")] private readonly ClickableText _tabPlaylists = null!;
         [UIComponent("guild")] private readonly ClickableText _guild = null!;
+        [UIComponent("guild-logo")] private readonly Image _guildLogo = null!;
         [UIComponent("prev")] private readonly ClickableText _prev = null!;
         [UIComponent("more")] private readonly ClickableText _more = null!;
         [UIComponent("find-me")] private readonly ClickableText _findMe = null!;
@@ -66,6 +67,7 @@ namespace ChallengeBoard.UI
         [UIComponent("d-lines")] private readonly TextMeshProUGUI _dLines = null!;
         [UIComponent("d-replay")] private readonly Button _dReplay = null!;
         private PictureSlot _dFaceSlot = null!, _dBadgeSlot = null!;
+        private PictureSlot? _guildLogoSlot;
         private Transform _detailHome = null!, _guildMenuHome = null!;
         private int _openId;
         private string? _openReplay;
@@ -273,6 +275,7 @@ namespace ChallengeBoard.UI
             for (var i = 0; i < CatSlots; i++) ((CatView)Cats[i]).Show(i < cats.Count ? cats[i] : null, i < cats.Count && cats[i].Id == _cat, accent);
             Theme.Put(_guild, $"<b>{Theme.Plain(_session.Guild?.Small ?? "")}</b>{(_levels?.Guilds.Count > 1 ? " >" : "")}");
             _guild.DefaultColor = accent;
+            (_guildLogoSlot ??= new PictureSlot(_guildLogo)).Show(_session.Guild == null ? null : _pictures.Logo(_session.Guild.Id));
             _refresh.DefaultColor = _tab == Tab.Next ? accent : Theme.Muted;
             Theme.Put(_refresh, _tab == Tab.Next ? "More maps" : "Refresh");
             Theme.Put(_findMe, _tab == Tab.Next ? "Undo skip" : "Find me");

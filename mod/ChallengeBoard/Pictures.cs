@@ -20,7 +20,7 @@ namespace ChallengeBoard
         public Pictures(BoardApi api)
         {
             _api = api;
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.6.0");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.6.1");
             ServicePointManager.FindServicePoint(new Uri(api.Site)).ConnectionLimit = 8;
         }
 
@@ -28,6 +28,7 @@ namespace ChallengeBoard
 
         public Task<Sprite?> Face(int player) => Get($"{_api.Site}/pfp/{player}", 0.5f);
         public Task<Sprite?> Badge(int level) => Get($"{_api.Site}/badge/{level}?png&g={_api.Guild}", _api.Guild == 1 ? 0f : 0.16f);
+        public Task<Sprite?> Logo(int guild) => Get($"{_api.Site}/logo/{guild}?png", 0.16f);
         public Task<Sprite?> Cover(string hash) => Get($"https://cdn.beatsaver.com/{hash.ToLowerInvariant()}.jpg", 0.12f);
 
         private Task<Sprite?> Get(string url, float round)

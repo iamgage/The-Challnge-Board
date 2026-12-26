@@ -12,8 +12,8 @@
       <horizontal pref-width='3.5'><clickable-text id='more' text='&gt;' on-click='more' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Next page' /></horizontal>
     </horizontal>
     <horizontal pref-height='3.8' pref-width='84' spacing='1.5' child-expand-width='false'>
-      <horizontal pref-width='14'><clickable-text id='guild' text='' on-click='pick-guild' font-size='3.1' align='Left' word-wrapping='false' hover-hint='Choose a guild' /></horizontal>
-      <horizontal pref-width='39'><text id='status' text='Pick a map' font-size='2.7' align='Left' word-wrapping='false' /></horizontal>
+      <image id='guild-logo' pref-width='3.8' pref-height='3.8' preserve-aspect='true' /><horizontal pref-width='11'><clickable-text id='guild' text='' on-click='pick-guild' font-size='3.1' align='Left' word-wrapping='false' hover-hint='Choose a guild' /></horizontal>
+      <horizontal pref-width='36.5'><text id='status' text='Pick a map' font-size='2.7' align='Left' word-wrapping='false' /></horizontal>
       <horizontal pref-width='13'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
       <horizontal pref-width='12'><clickable-text id='refresh' text='Refresh' on-click='refresh' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
     </horizontal>
@@ -90,12 +90,12 @@
       <horizontal pref-width='72' spacing='2' child-expand-width='false' child-align='UpperCenter'>
         <vertical pref-width='35' spacing='0.5' child-expand-height='false' child-control-height='true'>
           <macro.for-each hosts='guilds-left'>
-            <horizontal id='slot' pref-width='35' pref-height='4.4'><clickable-text id='name' text='' on-click='pick' font-size='3.3' align='Left' word-wrapping='false' /></horizontal>
+            <horizontal id='slot' pref-width='35' pref-height='4.4' spacing='1.2' child-expand-width='false' child-align='MiddleLeft'><image id='logo' pref-width='4.2' pref-height='4.2' preserve-aspect='true' /><horizontal pref-width='29'><clickable-text id='name' text='' on-click='pick' font-size='3.1' align='Left' word-wrapping='false' /></horizontal></horizontal>
           </macro.for-each>
         </vertical>
         <vertical pref-width='35' spacing='0.5' child-expand-height='false' child-control-height='true'>
           <macro.for-each hosts='guilds-right'>
-            <horizontal id='slot' pref-width='35' pref-height='4.4'><clickable-text id='name' text='' on-click='pick' font-size='3.3' align='Left' word-wrapping='false' /></horizontal>
+            <horizontal id='slot' pref-width='35' pref-height='4.4' spacing='1.2' child-expand-width='false' child-align='MiddleLeft'><image id='logo' pref-width='4.2' pref-height='4.2' preserve-aspect='true' /><horizontal pref-width='29'><clickable-text id='name' text='' on-click='pick' font-size='3.1' align='Left' word-wrapping='false' /></horizontal></horizontal>
           </macro.for-each>
         </vertical>
       </horizontal>

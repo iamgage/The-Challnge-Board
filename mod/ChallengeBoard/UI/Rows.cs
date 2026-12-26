@@ -33,11 +33,18 @@ namespace ChallengeBoard.UI
     internal class GuildView
     {
         [UIObject("slot")] private readonly GameObject _slot = null!;
+        [UIComponent("logo")] private readonly Image _logo = null!;
         [UIComponent("name")] private readonly ClickableText _text = null!;
+        private readonly Pictures _pictures;
         private readonly Action<GuildInfo> _onPick;
+        private PictureSlot? _logoSlot;
         private GuildInfo? _guild;
 
-        public GuildView(Action<GuildInfo> onPick) => _onPick = onPick;
+        public GuildView(Pictures pictures, Action<GuildInfo> onPick)
+        {
+            _pictures = pictures;
+            _onPick = onPick;
+        }
 
         [UIAction("pick")] private void Pick() { if (_guild != null) _onPick(_guild); }
 
@@ -46,7 +53,8 @@ namespace ChallengeBoard.UI
             _slot.SetActive(guild != null);
             _guild = guild;
             if (guild == null) return;
-            var name = Theme.Plain(Theme.Short(guild.Name, 24));
+            (_logoSlot ??= new PictureSlot(_logo)).Show(_pictures.Logo(guild.Id));
+            var name = Theme.Plain(Theme.Short(guild.Name, 22));
             Theme.Put(_text, on ? $"<b>{name}</b>" : name);
             _text.DefaultColor = on ? accent : Color.white;
         }

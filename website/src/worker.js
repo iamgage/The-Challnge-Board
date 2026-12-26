@@ -62,9 +62,19 @@ async function oldGuilds(fresh) {
   return all.map((g, i) => ({ id: O.g + g.ID, old: g.ID, name: g.Name.trim(), small: all.some(x => x !== g && x.SmallName === g.SmallName) ? g.Name.split(' ')[0] : g.SmallName,
     color: hex(g.Color.RawValue), unit: 'Points', cats: cats[i].map(c => [String(O.cat + c.ID), c.Name]) }));
 }
-const guild = async (env, id) => { const all = await guilds(env); return all.find(g => g.id === +id) || all[0]; };
+// Only guilds that have maps here are offered. One that is still being read in shows up by itself when its first maps arrive.
+let SHOWN = null, SHOWN_AT = 0;
+async function shown(env) {
+  const all = await guilds(env);
+  if (!SHOWN || now() - SHOWN_AT >= 60) {
+    const r = await env.DB.prepare('SELECT value g FROM json_each(?) WHERE EXISTS(SELECT 1 FROM maps WHERE g=value)').bind(JSON.stringify(all.map(g => g.id))).all();
+    SHOWN = new Set(r.results.map(x => x.g)); SHOWN_AT = now();
+  }
+  const some = all.filter(g => SHOWN.has(g.id)); return some.length ? some : all.slice(0, 1);
+}
+const guild = async (env, id) => { const all = await shown(env); return all.find(g => g.id === +id) || all[0]; };
 const guildOut = g => ({ id: g.id, name: g.name, small: g.small, color: g.color, unit: g.unit, cats: g.cats.map(([id, name]) => ({ id, name })), old: !!g.old,
-  logo: g.old ? '' : 'https://cdn-dev.guildsaber.com/guilds/' + g.id + '/logo.jpg', url: g.old ? '' : 'https://dev.guildsaber.com/guilds/' + g.id });
+  logo: '/logo/' + g.id, url: g.old ? '' : 'https://dev.guildsaber.com/guilds/' + g.id });
 
 /* ---------- levels ---------- */
 const LVS = {};
@@ -547,6 +557,11 @@ async function badge(env, G, order, png) {
   if (G.old) return picture(env, 'tile:' + l.id, 'drawn:' + (l.label || l.order) + l.color, null, 'image/png', () => tile(l.label || String(l.order), l.color));
   return picture(env, (png ? 'png:' : 'img:') + l.id, 'https://cdn-dev.guildsaber.com/levels/' + l.id + '/cover.png', { ...(NUMBER[G.id] ? { trim: NUMBER[G.id] } : {}), width: 192, height: 192, fit: 'contain' }, png ? 'image/png' : 'image/webp', () => tile(l.label || String(l.order), l.color));
 }
+// The guild's own picture. The older ones are kept as Logo.jpg even where GuildSaber's list leaves the address out or gives a dead one
+async function logo(env, id, png) {
+  const g = (await guilds(env)).find(x => x.id === id); if (!g) throw new Err(404, 'No such guild');
+  return picture(env, 'logo:' + (png ? 'png:' : '') + id, g.old ? 'https://cdn-legacy.guildsaber.com/Guild/' + g.old + '/Logo.jpg' : 'https://cdn-dev.guildsaber.com/guilds/' + id + '/logo.jpg', { width: 128, height: 128, fit: 'cover' }, png ? 'image/png' : 'image/webp', () => tile(g.small[0], g.color === '#000000' ? '#8b93a7' : g.color));
+}
 async function pfp(env, id) {
   const p = await env.DB.prepare('SELECT avatar FROM players WHERE id=?').bind(id).first();
   if (!p || !/^https:\/\//.test(p.avatar || '')) throw new Err(404, 'No picture');
@@ -629,15 +644,15 @@ async function api(req, url, env) {
   }
   if (req.method !== 'GET') throw new Err(405, 'Method not allowed');
   const G = await guild(env, q.get('g')), CATS = G.CATS;
-  if (p === '/guilds') return json({ guilds: (await guilds(env)).map(guildOut) }, 600);
-  if (p === '/levels') { const L = await levels(env, G); return json({ levels: L.list, catLevels: L.cat, cats: CATS, guild: G.id, guilds: (await guilds(env)).map(guildOut) }, 600); }
+  if (p === '/guilds') return json({ guilds: (await shown(env)).map(guildOut) }, 60);
+  if (p === '/levels') { const L = await levels(env, G); return json({ levels: L.list, catLevels: L.cat, cats: CATS, guild: G.id, guilds: (await shown(env)).map(guildOut) }, 60); }
   if (p === '/me') return json(await meOut(env, G, await session(req, env)));
   if (p === '/maps') return json(await listMaps(env, G, q), 60);
   if (p === '/resolve') return json({ id: await resolveBL(env, q.get('bl')) }, 300);
   if (p === '/status') {
     const [a, b, c, d] = await env.DB.batch(['SELECT g,COUNT(*) c FROM maps GROUP BY g', 'SELECT g,COUNT(*) c FROM gp GROUP BY g', 'SELECT g,COUNT(*) c FROM gp WHERE lvl IS NOT NULL GROUP BY g', "SELECT k,v FROM kv WHERE k LIKE 'sync:%' OR k LIKE 'boards:%'"].map(x => env.DB.prepare(x)));
     const by = r => Object.fromEntries(r.results.map(x => [x.g, x.c]));
-    return json({ guilds: (await guilds(env)).map(g => g.small), maps: by(a), players: by(b), levelled: by(c), sync: Object.fromEntries(d.results.map(x => [x.k.replace('sync:', ''), JSON.parse(x.v)])), signIn: oauthReady(env), ai: !!env.AI, oldError: await env.DB.prepare("SELECT v,at FROM kv WHERE k='olderr'").first() });
+    return json({ guilds: (await shown(env)).map(g => g.small), maps: by(a), players: by(b), levelled: by(c), sync: Object.fromEntries(d.results.map(x => [x.k.replace('sync:', ''), JSON.parse(x.v)])), signIn: oauthReady(env), ai: !!env.AI, oldError: await env.DB.prepare("SELECT v,at FROM kv WHERE k='olderr'").first() });
   }
   if (p === '/players') {
     const L = await levels(env, G), page = int(q.get('page'), 1, 1, 9999), size = int(q.get('size'), 25, 5, 25), w = ['1'], b = [];
@@ -713,6 +728,8 @@ export default {
       if (url.pathname.startsWith('/api/')) return await api(req, url, env);
       const b = url.pathname.match(/^\/badge\/(\d{1,3})$/);
       if (b) return await badge(env, await guild(env, url.searchParams.get('g')), +b[1], url.searchParams.has('png'));
+      const mark = url.pathname.match(/^\/logo\/(\d{1,6})$/);
+      if (mark) return await logo(env, +mark[1], url.searchParams.has('png'));
       const face = url.pathname.match(/^\/pfp\/(\d{1,9})$/);
       if (face) return await pfp(env, +face[1]);
       if (url.pathname === '/auth/login') return await login(url, env);
