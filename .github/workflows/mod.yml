@@ -14,6 +14,7 @@ env:
   GAME: 1.40.8
 jobs:
   build:
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'quest') # those only hold the Quest mod
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

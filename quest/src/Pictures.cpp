@@ -38,7 +38,7 @@ namespace Board::Pictures {
         int running = 0;
 
         Sprite* Make(std::vector<uint8_t> bytes, float round) {
-            auto raw = BSML::Utilities::LoadTextureRaw(il2cpp_utils::vectorToArray(bytes));
+            auto raw = BSML::Utilities::LoadTextureRaw(ArrayW<uint8_t>(bytes));
             if (!raw)
                 return nullptr;
             int w = raw->get_width(), h = raw->get_height();

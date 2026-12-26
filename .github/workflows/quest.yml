@@ -39,6 +39,22 @@ jobs:
           readelf -d build/libchallenge-board.so | grep NEEDED
           nm -D --defined-only build/libchallenge-board.so | grep -E ' (setup|late_load)$'
           ! nm -D --undefined-only build/libchallenge-board.so | grep -i A64Hook
+          # everything it needs has to exist in the oldest mods it accepts, or the game refuses to load it
+          get() { curl -sfL --retry 3 -o /tmp/m.zip "https://github.com/$1" && unzip -oq /tmp/m.zip '*.so' -d /tmp/mods; }
+          get bsq-ports/Quest-BSML/releases/download/v0.4.55/BSML.qmod
+          get QuestPackageManager/Il2CppQuestTypePatching/releases/download/v0.18.3/CustomTypes.qmod
+          get raineaeternal/Quest-SongCore/releases/download/v1.1.26/SongCore.qmod
+          get Fernthedev/paperlog/releases/download/v4.6.4/paper2_scotland2.qmod
+          get bsq-ports/WebUtils/releases/download/v0.6.7/WebUtils.qmod
+          get bsq-legacy/beatsaber-hook-legacy/releases/download/v6.4.4/beatsaber-hook.qmod
+          find /tmp/mods -name '*.so'
+          sys="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/24"
+          { find /tmp/mods -name '*.so'; ls "$sys"/lib{c,m,dl,log,z}.so extern/libs/libsl2.so; } | xargs -n1 nm -D --defined-only | awk '{print $NF}' | sed 's/@.*//' | sort -u > /tmp/have
+          nm -D --undefined-only build/libchallenge-board.so | awk '$1=="U"{print $2}' | sed 's/@.*//' | sort -u > /tmp/need
+          wc -l < /tmp/need
+          comm -23 /tmp/need /tmp/have > /tmp/missing
+          if [ -s /tmp/missing ]; then echo "::error::Missing in the installed mods"; c++filt < /tmp/missing; exit 1; fi
+          echo "ok everything the mod needs is there"
       - name: Pack
         run: |
           qpm qmod manifest

@@ -170,6 +170,9 @@ namespace Board::Maps {
                     return;
                 }
                 auto folder = SongCore::API::Loading::GetPreferredCustomLevelPath() / FolderName(key, pick.name);
+                std::error_code unknown;
+                if (std::filesystem::exists(folder, unknown)) // another version of this map: keep it, and put this one beside it
+                    folder += " " + pick.hash.substr(0, 8);
                 std::thread([pick, done, folder, bytes = std::move(*bytes)]() {
                     bool ok = false;
                     // unpacked next to its final place first, so a broken download never leaves half a map behind
@@ -192,7 +195,8 @@ namespace Board::Maps {
                     Later([pick, done]() {
                         auto loaded = SongCore::API::Loading::RefreshSongs(false);
                         std::thread([pick, done, loaded]() {
-                            loaded.wait();
+                            if (loaded.valid())
+                                loaded.wait();
                             // a refresh that was already running can have missed the new map, so check, and ask once more if so
                             After(0.5f, [pick, done]() {
                                 if (Has(pick.hash)) {
