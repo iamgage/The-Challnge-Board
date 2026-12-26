@@ -26,9 +26,9 @@ async function gs(path, ttl, base = GS, tries = 0) {
   if (!r.ok) throw new Err(502, 'GuildSaber is not answering right now (' + r.status + ')');
   return r.json();
 }
-// The older API limits how fast it can be asked, so only two requests run at a time
-const LANE = [Promise.resolve(), Promise.resolve()]; let lane = 0;
-const old = (path, ttl) => { const i = lane++ % 2, run = LANE[i].then(() => gs(path, ttl, OLD, 3)); LANE[i] = run.catch(() => {}); return run; };
+// The older API limits how fast it can be asked, so go through lists two at a time and wait when it says so
+const old = (path, ttl) => gs(path, ttl, OLD, 3);
+async function inPairs(list, f) { const out = []; for (let i = 0; i < list.length; i += 2) out.push(...await Promise.all(list.slice(i, i + 2).map(f))); return out; }
 const kvGet = async (env, k) => env.DB.prepare('SELECT v,at FROM kv WHERE k=?').bind(k).first();
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v,at) VALUES(?1,?2,?3) ON CONFLICT(k) DO UPDATE SET v=?2,at=?3').bind(k, JSON.stringify(v), now()).run();
 
@@ -58,7 +58,7 @@ async function guilds(env) {
 const O = { g: 100, level: 500000, cat: 1000, map: 10000000, player: 500000000, inCat: 1000000 };
 async function oldGuilds(fresh) {
   const names = new Set(fresh.map(g => g.name.toLowerCase())), all = (await old('/guilds/data/all')).Guilds.filter(g => g.RankedDiffCount >= 20 && !names.has(g.Name.toLowerCase())).sort((a, b) => b.MemberCount - a.MemberCount);
-  const cats = await Promise.all(all.map(g => g.CategoryCount ? old('/categories/data/all?guild-id=' + g.ID) : []));
+  const cats = await inPairs(all, g => g.CategoryCount ? old('/categories/data/all?guild-id=' + g.ID) : []);
   return all.map((g, i) => ({ id: O.g + g.ID, old: g.ID, name: g.Name.trim(), small: all.some(x => x !== g && x.SmallName === g.SmallName) ? g.Name.split(' ')[0] : g.SmallName,
     color: hex(g.Color.RawValue), unit: 'Points', cats: cats[i].map(c => [String(O.cat + c.ID), c.Name]) }));
 }
@@ -178,8 +178,8 @@ async function syncOldBoards(env, G, count) {
   if (s.done && now() - s.done < 604800) return false;
   if (s.done) { s.cur = 0; s.done = 0; }
   const todo = (await env.DB.prepare('SELECT id FROM maps WHERE g=? AND id>? ORDER BY id LIMIT ?').bind(G.id, s.cur, count).all()).results, got = []; let stop = null;
-  for (let i = 0; i < todo.length && !stop; i += 5) {
-    const part = todo.slice(i, i + 5), res = await Promise.all(part.map(m => old('/leaderboards/map/by-id/' + (m.id - O.map) + '?Page=1&CountPerPage=100').catch(e => { stop = e; })));
+  for (let i = 0; i < todo.length && !stop; i += 2) {
+    const part = todo.slice(i, i + 2), res = await Promise.all(part.map(m => old('/leaderboards/map/by-id/' + (m.id - O.map) + '?Page=1&CountPerPage=100').catch(e => { stop = e; })));
     if (!stop) part.forEach((m, k) => got.push([m.id, res[k] ? res[k].Leaderboards : []]));
   }
   if (got.length) {
@@ -197,7 +197,7 @@ async function syncOld(env, all, turn) {
   let at = all[turn % all.length];
   for (const G of all) if (await syncOldBoards(env, G, 15)) { at = G; break; }
   const due = await env.DB.prepare('SELECT id FROM gp WHERE g=? AND lvl_at<? ORDER BY lvl_at LIMIT 10').bind(at.id, now() - 172800).all();
-  await Promise.all(due.results.map(p => refreshLevel(env, at, p.id).catch(() => {})));
+  await inPairs(due.results, p => refreshLevel(env, at, p.id).catch(() => {}));
 }
 async function blOf(env, id) {
   const read = async () => { const a = (await env.DB.prepare('SELECT bl FROM ids WHERE id=?').bind(id).all()).results.map(x => x.bl); return a.sort((x, y) => (y.startsWith('7656')) - (x.startsWith('7656')) || y.length - x.length); };
@@ -438,7 +438,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 // Maps of these levels that GuildSaber says this player still has to pass
 async function oldLeft(env, G, L, id, orders) {
   const bl = (await blOf(env, id))[0], out = new Set(); if (!bl) return null;
-  const all = await Promise.all(L.list.filter(l => orders.includes(l.order)).map(l => old('/playlists/data/by-id/' + (l.id - O.level) + '?player-blid=' + bl, 60)));
+  const all = await inPairs(L.list.filter(l => orders.includes(l.order)), l => old('/playlists/data/by-id/' + (l.id - O.level) + '?player-blid=' + bl, 60));
   for (const r of all) for (const s of (r && r.songs) || []) for (const d of s.difficulties) out.add(s.hash.toLowerCase() + d.characteristic + d.name[0].toUpperCase() + d.name.slice(1));
   return out;
 }
