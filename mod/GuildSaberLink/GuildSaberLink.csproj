@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GuildSaber's own client plus the few calls this mod makes with it. Merged into one file and packed inside ChallengeBoard.dll, so it can't clash with other mods. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <DebugType>none</DebugType>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GuildSaber/clients/GuildSaber.CSharpClient/GuildSaber.CSharpClient.csproj" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,7 @@ name: Build mod
 on:
   push:
     paths: ['mod/**', '.github/workflows/mod.yml']
-    branches: [main]
+    branches: [main, guildsaber-client]
   release:
     types: [published]
   pull_request:
@@ -18,13 +18,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 9.0.x }
+        with: { dotnet-version: 10.0.x }
       - name: Get stripped game files
         run: git clone -q --depth 1 -b version/$GAME https://github.com/beat-forge/beatsaber-stripped mod/Refs
       - name: Get the mods this one uses
         run: python3 mod/get-deps.py $GAME mod/Refs
+      - name: Get GuildSaber's client
+        run: |
+          git init -q mod/GuildSaber && cd mod/GuildSaber
+          git fetch -q --depth 1 https://github.com/GuildSaber/GuildSaber "$(cat ../guildsaber-version.txt)" && git checkout -q FETCH_HEAD
+      - name: Pack GuildSaber's client into one file
+        run: |
+          dotnet build mod/GuildSaberLink -c Release -o link
+          dotnet tool install -g dotnet-ilrepack
+          cd link && ls *.dll
+          ilrepack /internalize /ndebug /lib:. "/lib:../mod/Refs/Beat Saber_Data/Managed" /out:../mod/Link.dll GuildSaberLink.dll $(ls *.dll | grep -vx GuildSaberLink.dll)
+          ls -l ../mod/Link.dll
+      - name: Try it on Mono against the real GuildSaber
+        run: |
+          sudo apt-get install -y -qq mono-runtime libmono-system-net-http4.0-cil libmono-system-core4.0-cil libmono-system-numerics4.0-cil ca-certificates-mono > /dev/null
+          dotnet build mod/LinkTest -c Release -o linktest
+          mono --version | head -1
+          mono linktest/LinkTest.exe
       - run: dotnet build mod/ChallengeBoard -c Release -o out
-      - run: mkdir -p dist/Plugins && cp out/ChallengeBoard.dll dist/Plugins/ && cd dist && zip -r ../ChallengeBoard-$GAME.zip Plugins
+      - run: mkdir -p dist/Plugins && mkdir -p dist/Licenses && cp out/ChallengeBoard.dll dist/Plugins/ && cat mod/NOTICE.md mod/LICENSE > dist/Licenses/ChallengeBoard.txt && cd dist && zip -r ../ChallengeBoard-$GAME.zip Plugins Licenses
       - uses: actions/upload-artifact@v4
         with: { name: ChallengeBoard, path: dist }
       - name: Attach the zip to the release

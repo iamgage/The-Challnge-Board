@@ -23,6 +23,7 @@ namespace ChallengeBoard
     internal class LevelList { public int Guild; public List<LevelInfo> Levels = new(); public Dictionary<string, List<LevelInfo>> CatLevels = new(); public List<GuildInfo> Guilds = new(); }
     internal class Pick : MapInfo { public int Chance; public string Kind = ""; public string Why = ""; }
     internal class PickList { public bool Ai; public string Summary = ""; public List<Pick> Picks = new(); }
+    internal class LiveStats { public int Lvl; public string? Color; public float Points; public int Passes; public NextLevel? Next; }
     internal class IdOnly { public int Id; }
     internal class ApiError { public string Error = ""; }
 
@@ -32,11 +33,14 @@ namespace ChallengeBoard
     {
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
         private readonly Settings _settings;
+        private readonly GuildSaberDirect _direct;
+        private const string UserAgent = "ChallengeBoardMod/0.7.0";
 
         public BoardApi(Settings settings)
         {
             _settings = settings;
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.6.1");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            _direct = new GuildSaberDirect(UserAgent + " (+https://github.com/iamgage/The-Challnge-Board)", s => Plugin.Log.Info(s));
         }
 
         public string Site => _settings.Server.TrimEnd('/');
@@ -66,10 +70,29 @@ namespace ChallengeBoard
         public Task<MapBoard> Map(string hash, string mode, string diff, int page, int me, CancellationToken ct) => Send<MapBoard>(
             $"/mod/map?hash={Uri.EscapeDataString(hash)}&mode={Uri.EscapeDataString(mode)}&diff={diff}&page={page}&me={me}", ct);
         public Task<LevelList> Levels(CancellationToken ct) => Send<LevelList>("/levels", ct);
-        public Task<string> Playlist(int level, int unpassedBy, CancellationToken ct) => Text($"/level/{level}/playlist" + (unpassedBy > 0 ? $"?me={unpassedBy}" : ""), ct);
+        /// <summary>The guild's own playlist, straight from GuildSaber when it can be.</summary>
+        public async Task<string> Playlist(int level, int unpassedBy, CancellationToken ct) =>
+            (GuildSaberDirect.Covers(Guild) ? await _direct.Playlist(level, unpassedBy, ct) : null) ?? await SitePlaylist(level, unpassedBy, ct);
+        private Task<string> SitePlaylist(int level, int unpassedBy, CancellationToken ct) => Text($"/level/{level}/playlist" + (unpassedBy > 0 ? $"?me={unpassedBy}" : ""), ct);
         public Task<PlayerPage> Players(string cat, int page, int size, CancellationToken ct) => Send<PlayerPage>($"/players?cat={cat}&page={page}&size={size}", ct);
         public Task<PickList> Picks(int player, string cat, IEnumerable<int> skip, CancellationToken ct) => Send<PickList>($"/suggest/{player}?cat={cat}&skip={string.Join(",", skip)}", ct);
-        public Task<PlayerInfo> Player(int id, CancellationToken ct) => Send<PlayerInfo>($"/player/{id}", ct);
-        public Task<IdOnly> Resolve(string platformId, CancellationToken ct) => Send<IdOnly>($"/resolve?bl={Uri.EscapeDataString(platformId)}", ct);
+
+        /// <summary>The website knows your rank in the guild. GuildSaber itself knows your level and passes this very second, so a new level shows right after a pass.</summary>
+        public async Task<PlayerInfo> Player(int id, CancellationToken ct)
+        {
+            var live = GuildSaberDirect.Covers(Guild) ? _direct.Stats(id, Guild, ct) : Task.FromResult<string?>(null);
+            var player = await Send<PlayerInfo>($"/player/{id}", ct);
+            if (player.Est || await live is not { } text || JsonConvert.DeserializeObject<LiveStats>(text) is not { } now) return player;
+            player.Lvl = now.Lvl;
+            player.Color = now.Color ?? player.Color;
+            player.Points = now.Points;
+            player.Passes = now.Passes;
+            player.Next = now.Next;
+            return player;
+        }
+
+        public async Task<IdOnly> Resolve(string platformId, CancellationToken ct) =>
+            await _direct.FindPlayer(platformId, ct) is { } text && JsonConvert.DeserializeObject<IdOnly>(text) is { Id: > 0 } found ? found : await SiteResolve(platformId, ct);
+        private Task<IdOnly> SiteResolve(string platformId, CancellationToken ct) => Send<IdOnly>($"/resolve?bl={Uri.EscapeDataString(platformId)}", ct);
     }
 }

@@ -5,3 +5,7 @@ dist/
 mod/Refs/
 node_modules/
 .wrangler/
+mod/GuildSaber/
+mod/Link.dll
+link/
+linktest/
