@@ -193,7 +193,9 @@ async function syncOldBoards(env, G, count) {
   await kvSet(env, key, s); if (stop) throw stop; return true;
 }
 async function syncOld(env, all, turn) {
-  for (const G of all) if (await syncOldMaps(env, G, await levels(env, G))) return;
+  let pages = 0;
+  for (const G of all) while (await syncOldMaps(env, G, await levels(env, G))) if (++pages === 4) return;
+  if (pages) return;
   let at = all[turn % all.length];
   for (const G of all) if (await syncOldBoards(env, G, 15)) { at = G; break; }
   const due = await env.DB.prepare('SELECT id FROM gp WHERE g=? AND lvl_at<? ORDER BY lvl_at LIMIT 10').bind(at.id, now() - 172800).all();
