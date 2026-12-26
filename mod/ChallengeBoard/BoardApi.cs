@@ -34,7 +34,7 @@ namespace ChallengeBoard
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
         private readonly Settings _settings;
         private readonly GuildSaberDirect _direct;
-        private const string UserAgent = "ChallengeBoardMod/0.7.0";
+        private const string UserAgent = "ChallengeBoardMod/0.7.1";
 
         public BoardApi(Settings settings)
         {

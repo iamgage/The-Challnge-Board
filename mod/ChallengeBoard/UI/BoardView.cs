@@ -79,6 +79,7 @@ namespace ChallengeBoard.UI
         private PlayerPage? _players;
         private LevelList? _levels;
         private PickList? _list;
+        private string? _progress; // while every playlist is being saved
         private string? _note, _say; // _note takes the place of the list, _say is shown above it
         private string _cat = "";
         private bool _ready, _jumping, _dry, _savingList;
@@ -278,7 +279,8 @@ namespace ChallengeBoard.UI
             (_guildLogoSlot ??= new PictureSlot(_guildLogo)).Show(_session.Guild == null ? null : _pictures.Logo(_session.Guild.Id));
             _refresh.DefaultColor = _tab == Tab.Next ? accent : Theme.Muted;
             Theme.Put(_refresh, _tab == Tab.Next ? "More maps" : "Refresh");
-            Theme.Put(_findMe, _tab == Tab.Next ? "Undo skip" : "Find me");
+            Theme.Put(_findMe, _tab == Tab.Next ? "Undo skip" : _tab == Tab.Playlists ? $"<b>Get all {LevelsShown().Count}</b>" : "Find me");
+            _findMe.DefaultColor = _tab != Tab.Playlists ? Theme.Muted : _savingList ? new Color(1f, 1f, 1f, 0.3f) : accent;
 
             var (page, pages) = _tab switch { Tab.Board => ShowBoard(), Tab.Players => ShowPlayers(), Tab.Playlists => ShowPlaylists(), _ => ShowPicks() };
             _status.color = _note == null ? new Color(0.8f, 0.83f, 0.9f) : Color.white;
@@ -286,7 +288,7 @@ namespace ChallengeBoard.UI
             for (var i = 0; i < PageNumbers; i++) ((PageView)Pages[i]).Show(from + i <= pages && pages > 1 ? from + i : 0, from + i == page && pages > 1, accent);
             _prev.DefaultColor = page > 1 ? Color.white : new Color(1f, 1f, 1f, 0.2f);
             _more.DefaultColor = page < pages ? Color.white : new Color(1f, 1f, 1f, 0.2f);
-            _findMe.gameObject.SetActive(_tab == Tab.Board ? _data?.Mine != null && _data.Mine.Rank > 0 : _tab == Tab.Players ? _cat == "" && _session.Player is { Est: false, Lvl: not null } : _tab == Tab.Next && _settings.Skipped.Length > 0);
+            _findMe.gameObject.SetActive(_tab == Tab.Board ? _data?.Mine != null && _data.Mine.Rank > 0 : _tab == Tab.Players ? _cat == "" && _session.Player is { Est: false, Lvl: not null } : _tab == Tab.Next ? _settings.Skipped.Length > 0 : _note == null && LevelsShown().Count > 1);
         }
 
         private (int, int) ShowBoard()
@@ -355,7 +357,7 @@ namespace ChallengeBoard.UI
                 if (_note != null || at >= all.Count) { row.Hide(); continue; }
                 row.Show(all[at], _cat == "" && me != null && at == next, me is { Est: false }, _playlists.Has(GuildName, cat, all[at], false), _playlists.Has(GuildName, cat, all[at], true), _savingList, _session.Accent);
             }
-            Theme.Put(_status, _note ?? _say ?? $"{(cat == "" ? "" : cat + ", ")}{all.Count} levels");
+            Theme.Put(_status, _note ?? _progress ?? _say ?? $"{(cat == "" ? "" : cat + ", ")}{all.Count} levels");
             return (page, pages);
         }
 
@@ -376,6 +378,34 @@ namespace ChallengeBoard.UI
             }
             _savingList = false;
             _say = say;
+            Render();
+        }
+
+        private async void GetAllPlaylists()
+        {
+            var levels = LevelsShown();
+            if (_savingList || levels.Count == 0) return;
+            var guild = _settings.Guild;
+            var cat = _cat;
+            _savingList = true;
+            string say;
+            try
+            {
+                say = await _playlists.SaveAll(GuildName, CatName(), levels, at =>
+                {
+                    _progress = $"Getting {at} of {levels.Count}";
+                    if (_tab == Tab.Playlists) Render();
+                    return _ready && _settings.Guild == guild; // stops if you switch guild
+                });
+            }
+            catch (Exception e)
+            {
+                say = "That did not work. Try again.";
+                Plugin.Log.Warn($"Playlist download failed: {e}");
+            }
+            _savingList = false;
+            _progress = null;
+            if (_tab == Tab.Playlists && _settings.Guild == guild && _cat == cat) _say = say;
             Render();
         }
 
@@ -511,6 +541,7 @@ namespace ChallengeBoard.UI
         private void FindMe()
         {
             if (_tab == Tab.Next) { UndoSkip(); return; }
+            if (_tab == Tab.Playlists) { GetAllPlaylists(); return; }
             if (_tab == Tab.Players) _playerPage = Math.Max(1, ((_session.Player?.Rank ?? 1) + PlayersPerPage - 1) / PlayersPerPage);
             else _page = Math.Max(1, ((_data?.Mine?.Rank ?? 1) + RowsPerPage - 1) / RowsPerPage);
             _ = Load(true);

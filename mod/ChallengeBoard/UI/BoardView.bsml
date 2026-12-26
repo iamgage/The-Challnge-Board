@@ -56,12 +56,12 @@
     </vertical>
     <vertical id='playlists' active='false' pref-width='84' spacing='0.3' child-expand-height='false' child-control-height='true'>
       <macro.for-each hosts='lists'>
-        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='7.2' pad-left='1' pad-right='2' spacing='1.2' child-expand-width='false'>
-          <image id='badge' pref-width='6' pref-height='6' preserve-aspect='true' />
+        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='6.4' pad-left='1' pad-right='2' spacing='1.2' child-expand-width='false'>
+          <image id='badge' pref-width='5.6' pref-height='5.6' preserve-aspect='true' />
           <horizontal pref-width='22'><text id='name' text='' font-size='3.5' align='Left' word-wrapping='false' /></horizontal>
           <horizontal pref-width='13'><text id='count' text='' font-size='2.9' align='Left' word-wrapping='false' /></horizontal>
-          <button id='all' text='Get all' on-click='get-all' pref-width='16' pref-height='6' font-size='2.8' hover-hint='Playlist with every map of this level' />
-          <button id='unpassed' text='Get unpassed' on-click='get-unpassed' pref-width='19' pref-height='6' font-size='2.8' hover-hint='Playlist with only the maps you have not passed' />
+          <button id='all' text='Get all' on-click='get-all' pref-width='16' pref-height='5.4' font-size='2.8' hover-hint='Playlist with every map of this level' />
+          <button id='unpassed' text='Get unpassed' on-click='get-unpassed' pref-width='19' pref-height='5.4' font-size='2.8' hover-hint='Playlist with only the maps you have not passed' />
         </horizontal>
       </macro.for-each>
     </vertical>
