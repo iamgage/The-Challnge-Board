@@ -1,6 +1,6 @@
 # The Challenge Board
 
-A Beat Saber leaderboard for challenge maps, ranked by guild level. Works with [Challenge Saber](https://dev.guildsaber.com/guilds/1), [BSCC](https://dev.guildsaber.com/guilds/2), Tech Saber, Rhythm Saber, Plat Saber, Rank Saber and the other guilds that still live on the older GuildSaber.
+A Beat Saber leaderboard for challenge maps, ranked by guild level. Works with [Challenge Saber](https://dev.guildsaber.com/guilds/1), [BSCC](https://dev.guildsaber.com/guilds/2), Tech Saber and Rank Saber.
 
 **Website:** https://challenge-board.gagecorduckstreams.workers.dev
 

@@ -46,6 +46,7 @@ async function guilds(env) {
         cats: x.categories.map(k => [String(k.id), k.info.name === 'Miscellaneous' ? 'Misc' : k.info.name]) };
     }).sort((a, b) => a.id - b.id);
     if (fresh.length) {
+      for (let i = fresh.length; i--;) if (!KEEP.includes(fresh[i].name.toLowerCase())) fresh.splice(i, 1);
       const olds = await oldGuilds(fresh).catch(async e => { await kvSet(env, 'olderr', 'guilds: ' + e.message); return (raw || []).filter(g => g.old); });
       raw = [...fresh, ...olds]; await kvSet(env, 'guilds', raw);
       if (!olds.length) await env.DB.prepare("UPDATE kv SET at=at-21000 WHERE k='guilds'").run(); // try again in ten minutes
@@ -56,8 +57,9 @@ async function guilds(env) {
 }
 // Guilds, levels, categories and maps from the older GuildSaber have their own numbers that overlap the new ones, so each kind is moved to its own range
 const O = { g: 100, level: 500000, cat: 1000, map: 10000000, player: 500000000, inCat: 1000000 };
+const KEEP = ['challenge saber', 'beat saber challenge community', 'tech saber', 'rank saber']; // the only guilds this board shows
 async function oldGuilds(fresh) {
-  const names = new Set(fresh.map(g => g.name.toLowerCase())), all = (await old('/guilds/data/all')).Guilds.filter(g => g.RankedDiffCount >= 20 && !names.has(g.Name.toLowerCase())).sort((a, b) => b.MemberCount - a.MemberCount);
+  const names = new Set(fresh.map(g => g.name.toLowerCase())), all = (await old('/guilds/data/all')).Guilds.filter(g => KEEP.includes(g.Name.trim().toLowerCase()) && !names.has(g.Name.toLowerCase())).sort((a, b) => b.MemberCount - a.MemberCount);
   const cats = await inPairs(all, g => g.CategoryCount ? old('/categories/data/all?guild-id=' + g.ID) : []);
   return all.map((g, i) => ({ id: O.g + g.ID, old: g.ID, name: g.Name.trim(), small: all.some(x => x !== g && x.SmallName === g.SmallName) ? g.Name.split(' ')[0] : g.SmallName,
     color: hex(g.Color.RawValue), unit: 'Points', cats: cats[i].map(c => [String(O.cat + c.ID), c.Name]) }));
