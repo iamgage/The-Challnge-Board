@@ -1,23 +1,25 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:schemaLocation='https://monkeymanboy.github.io/BSML-Docs/ https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
   <vertical horizontal-fit='PreferredSize' vertical-fit='PreferredSize' pref-width='84' pref-height='62' anchor-pos-y='2' spacing='0.5' child-expand-height='false' child-control-height='true' child-align='UpperCenter'>
     <horizontal pref-height='5' pref-width='84' spacing='0.8' child-expand-width='false'>
-      <horizontal pref-width='17'><clickable-text id='tab-board' text='Leaderboard' on-click='show-board' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='12'><clickable-text id='tab-players' text='Players' on-click='show-players' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='19'><clickable-text id='tab-next' text='What to pass' on-click='show-next' font-size='3.4' align='Left' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='4'><clickable-text id='prev' text='&lt;' on-click='prev' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Previous page' /></horizontal>
+      <horizontal pref-width='14'><clickable-text id='tab-board' text='Leaderboard' on-click='show-board' font-size='3.1' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='9'><clickable-text id='tab-players' text='Players' on-click='show-players' font-size='3.1' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='14'><clickable-text id='tab-next' text='What to pass' on-click='show-next' font-size='3.1' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='11'><clickable-text id='tab-playlists' text='Playlists' on-click='show-playlists' font-size='3.1' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='3.5'><clickable-text id='prev' text='&lt;' on-click='prev' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Previous page' /></horizontal>
       <macro.for-each hosts='pages'>
-        <horizontal id='slot' pref-width='4'><clickable-text id='number' text='' on-click='go' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
+        <horizontal id='slot' pref-width='3.5'><clickable-text id='number' text='' on-click='go' font-size='3.2' align='Center' word-wrapping='false' /></horizontal>
       </macro.for-each>
-      <horizontal pref-width='4'><clickable-text id='more' text='&gt;' on-click='more' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Next page' /></horizontal>
+      <horizontal pref-width='3.5'><clickable-text id='more' text='&gt;' on-click='more' font-size='3.8' align='Center' word-wrapping='false' hover-hint='Next page' /></horizontal>
     </horizontal>
     <horizontal pref-height='3.8' pref-width='84' spacing='1.5' child-expand-width='false'>
-      <horizontal pref-width='54'><text id='status' text='Pick a map' font-size='2.7' align='Left' word-wrapping='false' /></horizontal>
-      <horizontal pref-width='14'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='9'><clickable-text id='guild' text='' on-click='next-guild' font-size='3.1' align='Left' word-wrapping='false' hover-hint='Switch guild' /></horizontal>
+      <horizontal pref-width='44'><text id='status' text='Pick a map' font-size='2.7' align='Left' word-wrapping='false' /></horizontal>
+      <horizontal pref-width='13'><clickable-text id='find-me' text='Find me' on-click='find-me' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
       <horizontal pref-width='12'><clickable-text id='refresh' text='Refresh' on-click='refresh' font-size='2.9' align='Right' word-wrapping='false' /></horizontal>
     </horizontal>
     <horizontal id='filters' active='false' pref-height='3.8' pref-width='84' spacing='1' child-expand-width='false'>
       <macro.for-each hosts='cats'>
-        <horizontal pref-width='13'><clickable-text id='cat' text='' on-click='pick' font-size='2.9' align='Left' word-wrapping='false' /></horizontal>
+        <horizontal id='cat-slot' pref-width='11'><clickable-text id='cat' text='' on-click='pick' font-size='2.9' align='Left' word-wrapping='false' /></horizontal>
       </macro.for-each>
     </horizontal>
     <vertical id='board' pref-width='84' spacing='0.25' child-expand-height='false' child-control-height='true'>
@@ -49,6 +51,17 @@
             </horizontal>
             <button id='get' text='Get map' on-click='get' pref-width='16' pref-height='6' font-size='3' />
           </vertical>
+        </horizontal>
+      </macro.for-each>
+    </vertical>
+    <vertical id='playlists' active='false' pref-width='84' spacing='0.3' child-expand-height='false' child-control-height='true'>
+      <macro.for-each hosts='lists'>
+        <horizontal id='row' bg='round-rect-panel' pref-width='84' pref-height='7.2' pad-left='1' pad-right='2' spacing='1.2' child-expand-width='false'>
+          <image id='badge' pref-width='6' pref-height='6' preserve-aspect='true' />
+          <horizontal pref-width='22'><text id='name' text='' font-size='3.5' align='Left' word-wrapping='false' /></horizontal>
+          <horizontal pref-width='13'><text id='count' text='' font-size='2.9' align='Left' word-wrapping='false' /></horizontal>
+          <button id='all' text='Get all' on-click='get-all' pref-width='16' pref-height='6' font-size='2.8' hover-hint='Playlist with every map of this level' />
+          <button id='unpassed' text='Get unpassed' on-click='get-unpassed' pref-width='19' pref-height='6' font-size='2.8' hover-hint='Playlist with only the maps you have not passed' />
         </horizontal>
       </macro.for-each>
     </vertical>

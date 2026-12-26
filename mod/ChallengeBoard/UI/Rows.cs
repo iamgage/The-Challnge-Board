@@ -7,26 +7,71 @@ using UnityEngine.UI;
 
 namespace ChallengeBoard.UI
 {
+    /// <summary>One category button. Which category it is depends on the guild.</summary>
     internal class CatView
     {
+        [UIObject("cat-slot")] private readonly GameObject _slot = null!;
         [UIComponent("cat")] private readonly ClickableText _text = null!;
-        private readonly string _label;
         private readonly Action<string> _onPick;
-        public string Id { get; }
+        private string _id = "";
 
-        public CatView(string id, string label, Action<string> onPick)
+        public CatView(Action<string> onPick) => _onPick = onPick;
+
+        [UIAction("pick")] private void Pick() => _onPick(_id);
+
+        public void Show(Category? cat, bool on, Color accent)
         {
-            Id = id;
-            _label = label;
-            _onPick = onPick;
+            _slot.SetActive(cat != null);
+            if (cat == null) return;
+            _id = cat.Id;
+            Theme.Put(_text, on ? $"<b>{cat.Name}</b>" : cat.Name);
+            _text.DefaultColor = on ? accent : Theme.Muted;
+        }
+    }
+
+    internal class PlaylistRowView
+    {
+        [UIObject("row")] private readonly GameObject _row = null!;
+        [UIComponent("badge")] private readonly Image _badge = null!;
+        [UIComponent("name")] private readonly TextMeshProUGUI _name = null!;
+        [UIComponent("count")] private readonly TextMeshProUGUI _count = null!;
+        [UIComponent("all")] private readonly Button _all = null!;
+        [UIComponent("unpassed")] private readonly Button _unpassed = null!;
+        private readonly Pictures _pictures;
+        private readonly Action<LevelInfo, bool> _onGet;
+        private PictureSlot? _badgeSlot;
+        private LevelInfo? _level;
+
+        public PlaylistRowView(Pictures pictures, Action<LevelInfo, bool> onGet)
+        {
+            _pictures = pictures;
+            _onGet = onGet;
         }
 
-        [UIAction("pick")] private void Pick() => _onPick(Id);
+        [UIAction("get-all")] private void GetAll() { if (_level != null) _onGet(_level, false); }
+        [UIAction("get-unpassed")] private void GetUnpassed() { if (_level != null) _onGet(_level, true); }
 
-        public void Show(bool on, Color accent)
+        public void Hide() => _row.SetActive(false);
+
+        public void Show(LevelInfo level, bool next, bool canFilter, bool hasAll, bool hasUnpassed, bool busy, Color accent)
         {
-            Theme.Put(_text, on ? $"<b>{_label}</b>" : _label);
-            _text.DefaultColor = on ? accent : Theme.Muted;
+            _level = level;
+            _row.SetActive(true);
+            Theme.Paint(_row, next ? Color.Lerp(Color.black, accent, 0.45f) : new Color(0.04f, 0.04f, 0.06f), next ? 0.9f : 0.65f);
+            (_badgeSlot ??= new PictureSlot(_badge)).Show(_pictures.Badge(level.Order));
+            Theme.Put(_name, Theme.Plain(level.Name) + (next ? " <size=75%>your next</size>" : ""));
+            Theme.Put(_count, $"{level.Total:N0} maps");
+            _count.color = next ? new Color(0.88f, 0.9f, 0.95f) : Theme.Muted;
+            _all.interactable = _unpassed.interactable = !busy;
+            _unpassed.gameObject.SetActive(canFilter);
+            Label(_all, hasAll ? "Update all" : "Get all");
+            Label(_unpassed, hasUnpassed ? "Update unpassed" : "Get unpassed");
+        }
+
+        private static void Label(Button button, string text)
+        {
+            var label = button.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null) Theme.Put(label, text);
         }
     }
 

@@ -1,9 +1,11 @@
-CREATE TABLE maps(id INTEGER PRIMARY KEY,lvl INTEGER,cats TEXT,name TEXT,artist TEXT,mapper TEXT,hash TEXT,bsr TEXT,mode TEXT,diff TEXT,star REAL,acc REAL,nps REAL,bpm REAL,dur REAL,notes INTEGER,max_score INTEGER,bl TEXT,nc INTEGER,min_acc REAL,seen INTEGER);
-CREATE INDEX maps_lvl ON maps(lvl,star);
-CREATE TABLE ver(hash TEXT,mode TEXT,diff TEXT,map_id INTEGER,PRIMARY KEY(hash,mode,diff)) WITHOUT ROWID;
-CREATE TABLE players(id INTEGER PRIMARY KEY,name TEXT,avatar TEXT,country TEXT,points REAL,passes INTEGER,lvl INTEGER,cats TEXT,lvl_at INTEGER DEFAULT 0);
-CREATE INDEX players_rank ON players(lvl DESC,points DESC);
-CREATE INDEX players_at ON players(lvl_at);
+CREATE TABLE maps(id INTEGER PRIMARY KEY,lvl INTEGER,cats TEXT,name TEXT,artist TEXT,mapper TEXT,hash TEXT,bsr TEXT,mode TEXT,diff TEXT,star REAL,acc REAL,nps REAL,bpm REAL,dur REAL,notes INTEGER,max_score INTEGER,bl TEXT,nc INTEGER,min_acc REAL,seen INTEGER,g INTEGER DEFAULT 1);
+CREATE INDEX maps_g ON maps(g,lvl,star);
+CREATE TABLE vers(hash TEXT,mode TEXT,diff TEXT,g INTEGER,map_id INTEGER,PRIMARY KEY(hash,mode,diff,g)) WITHOUT ROWID;
+CREATE INDEX vers_map ON vers(map_id);
+CREATE TABLE players(id INTEGER PRIMARY KEY,name TEXT,avatar TEXT,country TEXT);
+CREATE TABLE gp(g INTEGER,id INTEGER,points REAL DEFAULT 0,passes INTEGER DEFAULT 0,lvl INTEGER,cats TEXT,lvl_at INTEGER DEFAULT 0,PRIMARY KEY(g,id)) WITHOUT ROWID;
+CREATE INDEX gp_rank ON gp(g,lvl DESC,points DESC);
+CREATE INDEX gp_at ON gp(g,lvl_at);
 CREATE TABLE kv(k TEXT PRIMARY KEY,v TEXT,at INTEGER) WITHOUT ROWID;
 CREATE TABLE sess(h TEXT PRIMARY KEY,bl TEXT,name TEXT,gs INTEGER,ss TEXT,exp INTEGER) WITHOUT ROWID;
 CREATE TABLE dev(code TEXT PRIMARY KEY,h TEXT,exp INTEGER) WITHOUT ROWID;

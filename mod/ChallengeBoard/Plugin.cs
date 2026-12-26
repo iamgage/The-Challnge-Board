@@ -15,6 +15,9 @@ namespace ChallengeBoard
         public virtual string Server { get; set; } = "https://challenge-board.gagecorduckstreams.workers.dev";
         /// <summary>The level you had last time, so the mod can tell when you level up.</summary>
         public virtual int LastLevel { get; set; }
+        public virtual int LastLevelGuild { get; set; } = 1;
+        /// <summary>GuildSaber's number for the guild shown on the board. 1 is Challenge Saber, 2 is BSCC.</summary>
+        public virtual int Guild { get; set; } = 1;
         /// <summary>Map ids you skipped on What to pass, newest last.</summary>
         public virtual string Skipped { get; set; } = "";
     }
@@ -35,6 +38,7 @@ namespace ChallengeBoard
                 c.BindInterfacesAndSelfTo<BoardApi>().AsSingle();
                 c.Bind<Session>().AsSingle();
                 c.Bind<MapInstaller>().AsSingle();
+                c.Bind<Playlists>().AsSingle();
                 c.BindInterfacesAndSelfTo<Pictures>().AsSingle();
             });
             zenjector.Install(Location.Menu, c =>

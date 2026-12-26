@@ -18,6 +18,10 @@ namespace ChallengeBoard
 
         public PlayerInfo? Player { get; private set; }
         public string? Problem { get; private set; }
+        /// <summary>GuildSaber player number. Stays the same when the guild changes.</summary>
+        public int Id { get; private set; }
+        public GuildInfo? Guild { get; set; }
+        private int _turn;
         public bool LevelUp => DateTime.UtcNow - _levelUpAt < TimeSpan.FromMinutes(2);
         public event Action? Changed;
 
@@ -37,6 +41,18 @@ namespace ChallengeBoard
             return _loading = Load();
         }
 
+        /// <summary>Your level is different in every guild, so forget the old one straight away.</summary>
+        public void SwitchGuild(GuildInfo guild)
+        {
+            _turn++;
+            Guild = guild;
+            Player = null;
+            Problem = null;
+            _levelUpAt = default;
+            _loading = Load();
+            Changed?.Invoke();
+        }
+
         /// <summary>Runs when the game starts. The platform or the network may not be ready yet, so it tries a few times.</summary>
         public async Task Start()
         {
@@ -49,25 +65,33 @@ namespace ChallengeBoard
 
         private async Task Load()
         {
+            var turn = _turn;
             try
             {
-                var id = Player?.Id ?? 0;
+                var id = Id;
                 if (id == 0)
                 {
                     var user = await _platform.GetUserInfo(CancellationToken.None);
                     if (string.IsNullOrEmpty(user?.platformUserId)) throw new BoardException("The game has not said who you are yet");
                     id = (await _api.Resolve(user!.platformUserId, CancellationToken.None)).Id;
                 }
+                Id = id;
                 var player = await _api.Player(id, CancellationToken.None);
-                var level = player.Lvl ?? 0;
-                if (_settings.LastLevel > 0 && level > _settings.LastLevel) _levelUpAt = DateTime.UtcNow;
-                if (level > 0 && level != _settings.LastLevel) _settings.LastLevel = level;
+                if (turn != _turn) return; // the guild changed while this was loading
+                var level = player.Est ? 0 : player.Lvl ?? 0;
+                if (level > 0)
+                {
+                    if (_settings.LastLevelGuild == _settings.Guild && _settings.LastLevel > 0 && level > _settings.LastLevel) _levelUpAt = DateTime.UtcNow;
+                    _settings.LastLevelGuild = _settings.Guild;
+                    _settings.LastLevel = level;
+                }
                 Player = player;
                 Problem = null;
                 _loadedAt = DateTime.UtcNow;
             }
             catch (Exception e)
             {
+                if (turn != _turn) return;
                 Problem = e is BoardException ? e.Message : "Could not reach The Challenge Board";
                 Plugin.Log.Warn($"Could not load your profile: {e.Message}");
             }

@@ -1,10 +1,10 @@
 # The Challenge Board
 
-A Beat Saber leaderboard for challenge maps, ranked by [Challenge Saber](https://dev.guildsaber.com/guilds/1) level.
+A Beat Saber leaderboard for challenge maps, ranked by guild level. Works with [Challenge Saber](https://dev.guildsaber.com/guilds/1), [BSCC](https://dev.guildsaber.com/guilds/2) and any other guild GuildSaber features.
 
 **Website:** https://challenge-board.gagecorduckstreams.workers.dev
 
-- `mod/` is the PC mod (Beat Saber 1.40.8). It adds a board after BeatLeader and ScoreSaber, coloured to match your level, with profile pictures, level badges, score details, player rankings and a "What to pass" tab that can download a map and take you straight to it, skip the ones you can't pass, and find more.
+- `mod/` is the PC mod (Beat Saber 1.40.8). It adds a board after BeatLeader and ScoreSaber, coloured to match your level, with profile pictures, level badges, score details, player rankings and a "What to pass" tab that can download a map and take you straight to it, skip the ones you can't pass, and find more. The Playlists tab saves any level's playlist, or only the maps you haven't passed (PlaylistManager shows them in game).
 - `website/` is the Cloudflare Worker behind both the site and the mod.
 
 ## Install the mod

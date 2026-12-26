@@ -9,13 +9,18 @@ namespace ChallengeBoard
 {
     // Shapes of the website's /api answers
     internal class NextLevel { public int Order; public string Name = ""; public string Color = ""; }
-    internal class PlayerInfo { public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Rank; public int Passes; public float Points; public NextLevel? Next; }
+    internal class PlayerInfo { public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Rank; public int Passes; public float Points; public bool Est; public NextLevel? Next; }
     internal class MapInfo { public int Id; public int? Lvl; public string Color = "#8b93a7"; public List<string> Cats = new(); public string Name = ""; public string Mapper = ""; public string Hash = ""; public string Mode = ""; public string Diff = ""; public float Nps; public bool Review; public float? MinAcc; }
     internal class ScoreRow { public int Rank; public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Score; public float? Acc; public bool Fc; public int Miss; public string Mods = ""; public string Status = ""; public bool Cheese; public int? Cut; public long? At; public string? Bl; }
     internal class PlayerRow { public int Rank; public int Id; public string Name = ""; public int? Lvl; public string Color = "#8b93a7"; public int Passes; public float Points; }
     internal class PlayerPage { public int Page; public int Pages; public int Total; public List<PlayerRow> Players = new(); }
     internal class ScorePage { public int Page; public int Pages; public int Total; public List<ScoreRow> Rows = new(); }
-    internal class MapBoard { public bool Ranked; public MapInfo? Map; public ScorePage? Board; public ScoreRow? Mine; }
+    internal class MapBoard { public bool Ranked; public MapInfo? Map; public ScorePage? Board; public ScoreRow? Mine; public List<OtherGuild> Others = new(); }
+    internal class OtherGuild { public int G; public string Small = ""; public int? Lvl; }
+    internal class Category { public string Id = ""; public string Name = ""; }
+    internal class GuildInfo { public int Id; public string Name = ""; public string Small = ""; public List<Category> Cats = new(); }
+    internal class LevelInfo { public int Id; public int Order; public string Name = ""; public string Color = ""; public int Total; }
+    internal class LevelList { public int Guild; public List<LevelInfo> Levels = new(); public Dictionary<string, List<LevelInfo>> CatLevels = new(); public List<GuildInfo> Guilds = new(); }
     internal class Pick : MapInfo { public int Chance; public string Kind = ""; public string Why = ""; }
     internal class PickList { public bool Ai; public string Summary = ""; public List<Pick> Picks = new(); }
     internal class IdOnly { public int Id; }
@@ -31,15 +36,21 @@ namespace ChallengeBoard
         public BoardApi(Settings settings)
         {
             _settings = settings;
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.4.1");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("ChallengeBoardMod/0.5.0");
         }
 
         public string Site => _settings.Server.TrimEnd('/');
 
+        public int Guild => _settings.Guild;
+
         public void Dispose() => _http.Dispose();
 
-        private async Task<T> Send<T>(string path, CancellationToken ct)
+        private async Task<T> Send<T>(string path, CancellationToken ct) =>
+            JsonConvert.DeserializeObject<T>(await Text(path, ct)) ?? throw new BoardException("The board sent an empty answer");
+
+        private async Task<string> Text(string path, CancellationToken ct)
         {
+            path += (path.Contains("?") ? "&" : "?") + "g=" + Guild;
             using var req = new HttpRequestMessage(HttpMethod.Get, Site + "/api" + path);
             using var res = await _http.SendAsync(req, ct);
             var text = await res.Content.ReadAsStringAsync();
@@ -49,11 +60,13 @@ namespace ChallengeBoard
                 try { message = JsonConvert.DeserializeObject<ApiError>(text)?.Error; } catch (JsonException) { }
                 throw new BoardException(string.IsNullOrEmpty(message) ? "The board is not answering right now" : message!);
             }
-            return JsonConvert.DeserializeObject<T>(text) ?? throw new BoardException("The board sent an empty answer");
+            return text;
         }
 
         public Task<MapBoard> Map(string hash, string mode, string diff, int page, int me, CancellationToken ct) => Send<MapBoard>(
             $"/mod/map?hash={Uri.EscapeDataString(hash)}&mode={Uri.EscapeDataString(mode)}&diff={diff}&page={page}&me={me}", ct);
+        public Task<LevelList> Levels(CancellationToken ct) => Send<LevelList>("/levels", ct);
+        public Task<string> Playlist(int level, int unpassedBy, CancellationToken ct) => Text($"/level/{level}/playlist" + (unpassedBy > 0 ? $"?me={unpassedBy}" : ""), ct);
         public Task<PlayerPage> Players(string cat, int page, int size, CancellationToken ct) => Send<PlayerPage>($"/players?cat={cat}&page={page}&size={size}", ct);
         public Task<PickList> Picks(int player, string cat, IEnumerable<int> skip, CancellationToken ct) => Send<PickList>($"/suggest/{player}?cat={cat}&skip={string.Join(",", skip)}", ct);
         public Task<PlayerInfo> Player(int id, CancellationToken ct) => Send<PlayerInfo>($"/player/{id}", ct);

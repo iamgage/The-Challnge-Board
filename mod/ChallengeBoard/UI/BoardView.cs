@@ -17,9 +17,9 @@ namespace ChallengeBoard.UI
 {
     internal class BoardView : BSMLResourceViewController
     {
-        private enum Tab { Board, Players, Next }
+        private enum Tab { Board, Players, Next, Playlists }
 
-        private const int RowsPerPage = 10, PlayersPerPage = 9, PicksPerPage = 3, PageNumbers = 5, MaxSkipped = 300; // the last row is kept for your own score
+        private const int RowsPerPage = 10, PlayersPerPage = 9, PicksPerPage = 3, ListsPerPage = 6, PageNumbers = 5, CatSlots = 7, MaxSkipped = 300; // the last row is kept for your own score
         private const string CustomPrefix = "custom_level_";
 
         public override string ResourceName => "ChallengeBoard.UI.BoardView.bsml";
@@ -28,27 +28,28 @@ namespace ChallengeBoard.UI
         [Inject] private readonly Session _session = null!;
         [Inject] private readonly Settings _settings = null!;
         [Inject] private readonly MapInstaller _maps = null!;
+        [Inject] private readonly Playlists _playlists = null!;
         [Inject] private readonly MapJumper _jumper = null!;
         [Inject] private readonly Pictures _pictures = null!;
 
         [UIValue("rows")] private List<object> Rows => _rows ??= Enumerable.Range(0, RowsPerPage + 1).Select(_ => (object)new ScoreRowView(_pictures, Open)).ToList();
         [UIValue("picks")] private List<object> Picks => _picks ??= Enumerable.Range(0, PicksPerPage).Select(_ => (object)new PickRowView(_pictures, PressPick, SkipPick)).ToList();
-        [UIValue("cats")] private List<object> Cats => _cats ??= new List<object>
-        {
-            new CatView("", "All", PickCat), new CatView("1", "Vibro", PickCat), new CatView("2", "Tech", PickCat),
-            new CatView("3", "Streams", PickCat), new CatView("5", "Jumps", PickCat), new CatView("10", "Misc", PickCat)
-        };
+        [UIValue("cats")] private List<object> Cats => _cats ??= Enumerable.Range(0, CatSlots).Select(_ => (object)new CatView(PickCat)).ToList();
+        [UIValue("lists")] private List<object> Lists => _lists ??= Enumerable.Range(0, ListsPerPage).Select(_ => (object)new PlaylistRowView(_pictures, GetPlaylist)).ToList();
         [UIValue("pages")] private List<object> Pages => _pages ??= Enumerable.Range(0, PageNumbers).Select(_ => (object)new PageView(GoPage)).ToList();
-        private List<object>? _rows, _picks, _cats, _pages;
+        private List<object>? _rows, _picks, _cats, _pages, _lists;
 
         [UIParams] private readonly BSMLParserParams _events = null!;
         [UIObject("board")] private readonly GameObject _boardRoot = null!;
         [UIObject("next")] private readonly GameObject _nextRoot = null!;
+        [UIObject("playlists")] private readonly GameObject _playlistsRoot = null!;
         [UIObject("filters")] private readonly GameObject _filters = null!;
         [UIComponent("status")] private readonly TextMeshProUGUI _status = null!;
         [UIComponent("tab-board")] private readonly ClickableText _tabBoard = null!;
         [UIComponent("tab-players")] private readonly ClickableText _tabPlayers = null!;
         [UIComponent("tab-next")] private readonly ClickableText _tabNext = null!;
+        [UIComponent("tab-playlists")] private readonly ClickableText _tabPlaylists = null!;
+        [UIComponent("guild")] private readonly ClickableText _guild = null!;
         [UIComponent("prev")] private readonly ClickableText _prev = null!;
         [UIComponent("more")] private readonly ClickableText _more = null!;
         [UIComponent("find-me")] private readonly ClickableText _findMe = null!;
@@ -71,13 +72,14 @@ namespace ChallengeBoard.UI
         private (string hash, string mode, string diff)? _key;
         private MapBoard? _data;
         private PlayerPage? _players;
+        private LevelList? _levels;
         private PickList? _list;
         private string? _note, _say; // _note takes the place of the list, _say is shown above it
         private string _cat = "";
-        private bool _ready, _jumping, _dry;
+        private bool _ready, _jumping, _dry, _savingList;
         private (int, int?) _listFor;
         private Tab _tab;
-        private int _page = 1, _playerPage = 1, _pickPage, _playerSeen;
+        private int _page = 1, _playerPage = 1, _pickPage, _playerSeen, _listPage;
 
         public event Action<MapBoard?>? MapLoaded;
 
@@ -113,8 +115,7 @@ namespace ChallengeBoard.UI
         private void SessionChanged()
         {
             // the first map can open before we know who is playing, so load again to add your own score
-            var id = _session.Player?.Id ?? 0;
-            if (id != _playerSeen) _ = Load();
+            if (_session.Id != _playerSeen) _ = Load();
             else Render();
         }
 
@@ -135,17 +136,25 @@ namespace ChallengeBoard.UI
             _load?.Cancel();
             var source = _load = new CancellationTokenSource();
             var ct = source.Token;
-            _playerSeen = _session.Player?.Id ?? 0;
+            _playerSeen = _session.Id;
             _note = more ? "Finding more maps" : "Loading";
             _say = null;
             Render();
             try
             {
+                if (_levels == null || _levels.Guild != _settings.Guild)
+                {
+                    var levels = await _api.Levels(ct);
+                    if (ct.IsCancellationRequested) return;
+                    _levels = levels;
+                    _settings.Guild = levels.Guild; // the board falls back to the first guild when one is gone
+                    _session.Guild = levels.Guilds.FirstOrDefault(g => g.Id == levels.Guild);
+                }
                 // the bar above always describes the chosen map, whichever tab is open
                 if (_key != null && (_tab == Tab.Board || _data == null))
                 {
                     var (hash, mode, diff) = _key.Value;
-                    var data = await _api.Map(hash, mode, diff, _page, _session.Player?.Id ?? 0, ct);
+                    var data = await _api.Map(hash, mode, diff, _page, _session.Id, ct);
                     if (ct.IsCancellationRequested) return;
                     // scores waiting for review are listed without a rank, which can push yours one page on
                     if (seekMe && data.Board != null && data.Mine != null && data.Board.Rows.All(r => r.Id != data.Mine.Id) && _page < data.Board.Pages)
@@ -161,7 +170,7 @@ namespace ChallengeBoard.UI
                 {
                     case Tab.Board:
                         _note = _key == null ? "Pick a custom map to see its board"
-                            : !_data!.Ranked ? "This map is not ranked on Challenge Saber"
+                            : !_data!.Ranked ? NotRanked(_data)
                             : _data.Board!.Rows.Count == 0 ? "No passes yet. Be the first!" : null;
                         break;
                     case Tab.Players:
@@ -169,6 +178,11 @@ namespace ChallengeBoard.UI
                         if (ct.IsCancellationRequested) return;
                         _players = players;
                         _note = players.Players.Count == 0 ? "No players here yet" : null;
+                        break;
+                    case Tab.Playlists:
+                        await _session.Refresh();
+                        if (ct.IsCancellationRequested) return;
+                        _note = LevelsShown().Count == 0 ? "No playlists here" : null;
                         break;
                     default:
                         await _session.Refresh();
@@ -208,28 +222,49 @@ namespace ChallengeBoard.UI
             if (!ct.IsCancellationRequested) Render();
         }
 
+        private string GuildName => _session.Guild?.Small ?? "this guild";
+
+        private string NotRanked(MapBoard data)
+        {
+            var other = data.Others.FirstOrDefault();
+            return other == null ? $"This map is not ranked in {GuildName}" : $"Not in {GuildName}, but it is Lvl {other.Lvl} in {other.Small}";
+        }
+
+        private List<LevelInfo> LevelsShown()
+        {
+            if (_levels == null) return new List<LevelInfo>();
+            var list = _cat == "" ? _levels.Levels : _levels.CatLevels.TryGetValue(_cat, out var own) ? own : new List<LevelInfo>();
+            return list.Where(l => l.Total > 0).ToList();
+        }
+
         private void Render()
         {
             if (!_ready) return;
             var accent = Theme.Text(_session.Accent);
-            _boardRoot.SetActive(_tab != Tab.Next);
+            _boardRoot.SetActive(_tab == Tab.Board || _tab == Tab.Players);
+            _playlistsRoot.SetActive(_tab == Tab.Playlists);
             _nextRoot.SetActive(_tab == Tab.Next);
             _filters.SetActive(_tab != Tab.Board);
             Mark(_tabBoard, _tab == Tab.Board, accent);
             Mark(_tabPlayers, _tab == Tab.Players, accent);
             Mark(_tabNext, _tab == Tab.Next, accent);
-            foreach (CatView cat in Cats) cat.Show(cat.Id == _cat, accent);
+            Mark(_tabPlaylists, _tab == Tab.Playlists, accent);
+            var cats = new List<Category> { new() { Name = "All" } };
+            if (_session.Guild != null) cats.AddRange(_session.Guild.Cats);
+            for (var i = 0; i < CatSlots; i++) ((CatView)Cats[i]).Show(i < cats.Count ? cats[i] : null, i < cats.Count && cats[i].Id == _cat, accent);
+            Theme.Put(_guild, $"<b>{Theme.Plain(_session.Guild?.Small ?? "")}</b>{(_levels?.Guilds.Count > 1 ? " >" : "")}");
+            _guild.DefaultColor = accent;
             _refresh.DefaultColor = _tab == Tab.Next ? accent : Theme.Muted;
             Theme.Put(_refresh, _tab == Tab.Next ? "More maps" : "Refresh");
             Theme.Put(_findMe, _tab == Tab.Next ? "Undo skip" : "Find me");
 
-            var (page, pages) = _tab switch { Tab.Board => ShowBoard(), Tab.Players => ShowPlayers(), _ => ShowPicks() };
+            var (page, pages) = _tab switch { Tab.Board => ShowBoard(), Tab.Players => ShowPlayers(), Tab.Playlists => ShowPlaylists(), _ => ShowPicks() };
             _status.color = _note == null ? new Color(0.8f, 0.83f, 0.9f) : Color.white;
             var from = Math.Max(1, Math.Min(page - PageNumbers / 2, pages - PageNumbers + 1));
             for (var i = 0; i < PageNumbers; i++) ((PageView)Pages[i]).Show(from + i <= pages && pages > 1 ? from + i : 0, from + i == page && pages > 1, accent);
             _prev.DefaultColor = page > 1 ? Color.white : new Color(1f, 1f, 1f, 0.2f);
             _more.DefaultColor = page < pages ? Color.white : new Color(1f, 1f, 1f, 0.2f);
-            _findMe.gameObject.SetActive(_tab == Tab.Board ? _data?.Mine != null && _data.Mine.Rank > 0 : _tab == Tab.Players ? _cat == "" && _session.Player?.Lvl != null : _settings.Skipped.Length > 0);
+            _findMe.gameObject.SetActive(_tab == Tab.Board ? _data?.Mine != null && _data.Mine.Rank > 0 : _tab == Tab.Players ? _cat == "" && _session.Player is { Est: false, Lvl: not null } : _tab == Tab.Next && _settings.Skipped.Length > 0);
         }
 
         private (int, int) ShowBoard()
@@ -244,7 +279,7 @@ namespace ChallengeBoard.UI
             }
             var last = (ScoreRowView)Rows[RowsPerPage];
             if (mine != null && scores.All(s => s.Id != mine.Id)) last.Show(mine, true, _session.Accent); else last.Hide();
-            var you = _session.Player == null ? "" : mine == null ? ", you have not passed it" : mine.Status == "pass" && mine.Rank > 0 ? $", you are #{mine.Rank}" : mine.Status == "pending" ? ", yours is in review" : ", yours did not count as a pass";
+            var you = _session.Player == null ? "" : _session.Player.Est ? $", you are not in {GuildName} yet" : mine == null ? ", you have not passed it" : mine.Status == "pass" && mine.Rank > 0 ? $", you are #{mine.Rank}" : mine.Status == "pending" ? ", yours is in review" : ", yours did not count as a pass";
             Theme.Put(_status, _note ?? $"{board?.Total ?? 0} players{you}");
             return (board?.Page ?? 1, board?.Pages ?? 1);
         }
@@ -259,7 +294,7 @@ namespace ChallengeBoard.UI
                 if (i < list.Count && i < PlayersPerPage) row.Show(list[i], list[i].Id == me?.Id, _session.Accent); else row.Hide();
             }
             var last = (ScoreRowView)Rows[RowsPerPage];
-            if (_note == null && _cat == "" && me?.Lvl != null && list.All(p => p.Id != me.Id))
+            if (_note == null && _cat == "" && me is { Est: false, Lvl: not null } && list.All(p => p.Id != me.Id))
                 last.Show(new PlayerRow { Id = me.Id, Rank = me.Rank, Name = me.Name, Lvl = me.Lvl, Color = me.Color, Passes = me.Passes, Points = me.Points }, true, _session.Accent);
             else last.Hide();
             Theme.Put(_status, _note ?? $"{_players?.Total ?? 0} players by level");
@@ -277,8 +312,49 @@ namespace ChallengeBoard.UI
                 var at = _pickPage * PicksPerPage + i;
                 if (_note == null && at < all.Count) row.Show(all[at], _maps.Has(all[at].Hash), _getting.Contains(all[at].Id)); else row.Hide();
             }
-            Theme.Put(_status, _note ?? Theme.Plain(Theme.Short(_say ?? FirstSentence(_list?.Summary ?? ""), 62)));
+            Theme.Put(_status, _note ?? Theme.Plain(Theme.Short(_say ?? FirstSentence(_list?.Summary ?? ""), 50)));
             return (_pickPage + 1, pages);
+        }
+
+        private (int, int) ShowPlaylists()
+        {
+            var all = LevelsShown();
+            var me = _session.Player;
+            var level = me?.Lvl ?? 0; // in a category the next level is the first one above your overall level, which is close enough to start from
+            var next = all.FindIndex(l => l.Order > level);
+            var pages = Math.Max(1, (all.Count + ListsPerPage - 1) / ListsPerPage);
+            if (_listPage == 0 && me != null && all.Count > 0) _listPage = Math.Max(0, next) / ListsPerPage + 1; // open where you are
+            var page = Mathf.Clamp(_listPage, 1, pages);
+            var cat = CatName();
+            for (var i = 0; i < ListsPerPage; i++)
+            {
+                var row = (PlaylistRowView)Lists[i];
+                var at = (page - 1) * ListsPerPage + i;
+                if (_note != null || at >= all.Count) { row.Hide(); continue; }
+                row.Show(all[at], _cat == "" && me != null && at == next, me is { Est: false }, _playlists.Has(GuildName, cat, all[at], false), _playlists.Has(GuildName, cat, all[at], true), _savingList, _session.Accent);
+            }
+            Theme.Put(_status, _note ?? _say ?? $"{(cat == "" ? "" : cat + ", ")}{all.Count} levels");
+            return (page, pages);
+        }
+
+        private string CatName() => _session.Guild?.Cats.FirstOrDefault(c => c.Id == _cat)?.Name ?? "";
+
+        private async void GetPlaylist(LevelInfo level, bool unpassed)
+        {
+            if (_savingList) return;
+            _savingList = true;
+            _say = $"Getting {level.Name}";
+            Render();
+            string say;
+            try { say = await _playlists.Save(GuildName, CatName(), level, unpassed ? _session.Id : 0); }
+            catch (Exception e)
+            {
+                say = e is BoardException ? e.Message : "That did not work. Try again.";
+                Plugin.Log.Warn($"Playlist download failed: {e}");
+            }
+            _savingList = false;
+            _say = say;
+            Render();
         }
 
         private static string FirstSentence(string s)
@@ -293,7 +369,7 @@ namespace ChallengeBoard.UI
             tab.fontStyle = on ? FontStyles.Bold | FontStyles.Underline : FontStyles.Normal;
         }
 
-        private void Turn(int by) => GoPage(by + (_tab switch { Tab.Next => _pickPage + 1, Tab.Players => _players?.Page ?? 1, _ => _data?.Board?.Page ?? 1 }));
+        private void Turn(int by) => GoPage(by + (_tab switch { Tab.Next => _pickPage + 1, Tab.Players => _players?.Page ?? 1, Tab.Playlists => Math.Max(1, _listPage), _ => _data?.Board?.Page ?? 1 }));
 
         private void GoPage(int page)
         {
@@ -301,6 +377,10 @@ namespace ChallengeBoard.UI
             {
                 case Tab.Next:
                     _pickPage = page - 1; // Render keeps it in range
+                    Render();
+                    return;
+                case Tab.Playlists:
+                    _listPage = Mathf.Clamp(page, 1, Math.Max(1, (LevelsShown().Count + ListsPerPage - 1) / ListsPerPage));
                     Render();
                     return;
                 case Tab.Players:
@@ -359,6 +439,7 @@ namespace ChallengeBoard.UI
             _cat = cat;
             _playerPage = 1;
             _pickPage = 0;
+            _listPage = 0;
             _list = null;
             _ = Load();
         }
@@ -366,6 +447,25 @@ namespace ChallengeBoard.UI
         [UIAction("show-board")] private void OnBoard() => Switch(Tab.Board);
         [UIAction("show-players")] private void OnPlayers() => Switch(Tab.Players);
         [UIAction("show-next")] private void OnNext() => Switch(Tab.Next);
+        [UIAction("show-playlists")] private void OnPlaylists() => Switch(Tab.Playlists);
+
+        [UIAction("next-guild")]
+        private void NextGuild()
+        {
+            if (_levels == null || _levels.Guilds.Count < 2) return;
+            var guild = _levels.Guilds[(_levels.Guilds.FindIndex(g => g.Id == _settings.Guild) + 1) % _levels.Guilds.Count];
+            _settings.Guild = guild.Id;
+            _cat = "";
+            _data = null;
+            _players = null;
+            _list = null;
+            _page = _playerPage = 1;
+            _pickPage = _listPage = 0;
+            MapLoaded?.Invoke(null);
+            _session.SwitchGuild(guild);
+            _ = Load();
+        }
+
         [UIAction("prev")] private void Prev() => Turn(-1);
         [UIAction("more")] private void More() => Turn(1);
 
@@ -428,7 +528,7 @@ namespace ChallengeBoard.UI
             if (_openReplay != null) Browse("https://replay.beatleader.com/?scoreId=" + Uri.EscapeDataString(_openReplay));
         }
 
-        [UIAction("profile")] private void Profile() => Browse($"{_api.Site}/#/player/{_openId}");
+        [UIAction("profile")] private void Profile() => Browse($"{_api.Site}/#/player/{_openId}?g={_api.Guild}");
 
         private void Browse(string url)
         {
