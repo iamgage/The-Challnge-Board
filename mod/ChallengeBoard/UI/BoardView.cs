@@ -19,8 +19,8 @@ namespace ChallengeBoard.UI
     {
         private enum Tab { Board, Players, Next, Playlists }
 
-        private const int RowsPerPage = 10, PlayersPerPage = 9, PicksPerPage = 3, ListsPerPage = 6, PageNumbers = 5, CatSlots = 7, MaxSkipped = 300; // the last row is kept for your own score
-        private const string CustomPrefix = "custom_level_";
+        private const int RowsPerPage = 10, PlayersPerPage = 9, PicksPerPage = 3, ListsPerPage = 6, PageNumbers = 5, CatSlots = 7, GuildRows = 9, MaxSkipped = 300; // the last row is kept for your own score
+        private const string CustomPrefix = "custom_level_", MoreCats = "more";
 
         public override string ResourceName => "ChallengeBoard.UI.BoardView.bsml";
 
@@ -37,7 +37,9 @@ namespace ChallengeBoard.UI
         [UIValue("cats")] private List<object> Cats => _cats ??= Enumerable.Range(0, CatSlots).Select(_ => (object)new CatView(PickCat)).ToList();
         [UIValue("lists")] private List<object> Lists => _lists ??= Enumerable.Range(0, ListsPerPage).Select(_ => (object)new PlaylistRowView(_pictures, GetPlaylist)).ToList();
         [UIValue("pages")] private List<object> Pages => _pages ??= Enumerable.Range(0, PageNumbers).Select(_ => (object)new PageView(GoPage)).ToList();
-        private List<object>? _rows, _picks, _cats, _pages, _lists;
+        [UIValue("guilds-left")] private List<object> GuildsLeft => _left ??= Enumerable.Range(0, GuildRows).Select(_ => (object)new GuildView(PickGuild)).ToList();
+        [UIValue("guilds-right")] private List<object> GuildsRight => _right ??= Enumerable.Range(0, GuildRows).Select(_ => (object)new GuildView(PickGuild)).ToList();
+        private List<object>? _rows, _picks, _cats, _pages, _lists, _left, _right;
 
         [UIParams] private readonly BSMLParserParams _events = null!;
         [UIObject("board")] private readonly GameObject _boardRoot = null!;
@@ -56,6 +58,7 @@ namespace ChallengeBoard.UI
         [UIComponent("refresh")] private readonly ClickableText _refresh = null!;
 
         [UIComponent("detail")] private readonly ModalView _detail = null!;
+        [UIComponent("guild-menu")] private readonly ModalView _guildMenu = null!;
         [UIComponent("d-face")] private readonly Image _dFace = null!;
         [UIComponent("d-badge")] private readonly Image _dBadge = null!;
         [UIComponent("d-name")] private readonly TextMeshProUGUI _dName = null!;
@@ -63,7 +66,7 @@ namespace ChallengeBoard.UI
         [UIComponent("d-lines")] private readonly TextMeshProUGUI _dLines = null!;
         [UIComponent("d-replay")] private readonly Button _dReplay = null!;
         private PictureSlot _dFaceSlot = null!, _dBadgeSlot = null!;
-        private Transform _detailHome = null!;
+        private Transform _detailHome = null!, _guildMenuHome = null!;
         private int _openId;
         private string? _openReplay;
 
@@ -79,7 +82,7 @@ namespace ChallengeBoard.UI
         private bool _ready, _jumping, _dry, _savingList;
         private (int, int?) _listFor;
         private Tab _tab;
-        private int _page = 1, _playerPage = 1, _pickPage, _playerSeen, _listPage;
+        private int _page = 1, _playerPage = 1, _pickPage, _playerSeen, _listPage, _catPage;
 
         public event Action<MapBoard?>? MapLoaded;
 
@@ -89,6 +92,7 @@ namespace ChallengeBoard.UI
             _dFaceSlot = new PictureSlot(_dFace);
             _dBadgeSlot = new PictureSlot(_dBadge);
             _detailHome = _detail.transform.parent;
+            _guildMenuHome = _guildMenu.transform.parent;
             _ready = true;
             _session.Changed += SessionChanged;
             SessionChanged();
@@ -96,12 +100,19 @@ namespace ChallengeBoard.UI
 
         protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)
         {
-            if (_ready && _detail.gameObject.activeSelf)
+            if (_ready)
             {
-                _detail.Hide(false);
-                _detail.transform.SetParent(_detailHome, true);
+                CloseNow(_detail, _detailHome);
+                CloseNow(_guildMenu, _guildMenuHome);
             }
             base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
+        }
+
+        private static void CloseNow(ModalView popup, Transform home)
+        {
+            if (!popup.gameObject.activeSelf) return;
+            popup.Hide(false);
+            popup.transform.SetParent(home, true);
         }
 
         protected override void OnDestroy()
@@ -251,6 +262,14 @@ namespace ChallengeBoard.UI
             Mark(_tabPlaylists, _tab == Tab.Playlists, accent);
             var cats = new List<Category> { new() { Name = "All" } };
             if (_session.Guild != null) cats.AddRange(_session.Guild.Cats);
+            if (cats.Count > CatSlots) // some guilds have more categories than fit, so the last slot turns to the rest
+            {
+                var each = CatSlots - 2; // All and More stay in place
+                var rest = cats.Skip(1).ToList();
+                var turns = (rest.Count + each - 1) / each;
+                _catPage %= turns;
+                cats = cats.Take(1).Concat(rest.Skip(_catPage * each).Take(each)).Append(new Category { Id = MoreCats, Name = "More >" }).ToList();
+            }
             for (var i = 0; i < CatSlots; i++) ((CatView)Cats[i]).Show(i < cats.Count ? cats[i] : null, i < cats.Count && cats[i].Id == _cat, accent);
             Theme.Put(_guild, $"<b>{Theme.Plain(_session.Guild?.Small ?? "")}</b>{(_levels?.Guilds.Count > 1 ? " >" : "")}");
             _guild.DefaultColor = accent;
@@ -312,7 +331,7 @@ namespace ChallengeBoard.UI
                 var at = _pickPage * PicksPerPage + i;
                 if (_note == null && at < all.Count) row.Show(all[at], _maps.Has(all[at].Hash), _getting.Contains(all[at].Id)); else row.Hide();
             }
-            Theme.Put(_status, _note ?? Theme.Plain(Theme.Short(_say ?? FirstSentence(_list?.Summary ?? ""), 50)));
+            Theme.Put(_status, _note ?? Theme.Plain(Theme.Short(_say ?? FirstSentence(_list?.Summary ?? ""), 44)));
             return (_pickPage + 1, pages);
         }
 
@@ -435,6 +454,7 @@ namespace ChallengeBoard.UI
 
         private void PickCat(string cat)
         {
+            if (cat == MoreCats) { _catPage++; Render(); return; }
             if (_cat == cat) return;
             _cat = cat;
             _playerPage = 1;
@@ -449,18 +469,33 @@ namespace ChallengeBoard.UI
         [UIAction("show-next")] private void OnNext() => Switch(Tab.Next);
         [UIAction("show-playlists")] private void OnPlaylists() => Switch(Tab.Playlists);
 
-        [UIAction("next-guild")]
-        private void NextGuild()
+        [UIAction("pick-guild")]
+        private void OpenGuilds()
         {
             if (_levels == null || _levels.Guilds.Count < 2) return;
-            var guild = _levels.Guilds[(_levels.Guilds.FindIndex(g => g.Id == _settings.Guild) + 1) % _levels.Guilds.Count];
+            var all = _levels.Guilds;
+            var half = Math.Min(GuildRows, (all.Count + 1) / 2);
+            _events.EmitEvent("show-guilds");
+            for (var i = 0; i < GuildRows; i++)
+            {
+                var left = i < half ? all[i] : null;
+                var right = half + i < all.Count ? all[half + i] : null;
+                ((GuildView)GuildsLeft[i]).Show(left, left?.Id == _settings.Guild, Theme.Text(_session.Accent));
+                ((GuildView)GuildsRight[i]).Show(right, right?.Id == _settings.Guild, Theme.Text(_session.Accent));
+            }
+        }
+
+        private void PickGuild(GuildInfo guild)
+        {
+            _events.EmitEvent("hide-guilds");
+            if (guild.Id == _settings.Guild) return;
             _settings.Guild = guild.Id;
             _cat = "";
             _data = null;
             _players = null;
             _list = null;
             _page = _playerPage = 1;
-            _pickPage = _listPage = 0;
+            _pickPage = _listPage = _catPage = 0;
             MapLoaded?.Invoke(null);
             _session.SwitchGuild(guild);
             _ = Load();

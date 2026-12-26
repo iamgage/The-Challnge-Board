@@ -16,7 +16,7 @@ namespace ChallengeBoard
         /// <summary>The level you had last time, so the mod can tell when you level up.</summary>
         public virtual int LastLevel { get; set; }
         public virtual int LastLevelGuild { get; set; } = 1;
-        /// <summary>GuildSaber's number for the guild shown on the board. 1 is Challenge Saber, 2 is BSCC.</summary>
+        /// <summary>GuildSaber's number for the guild shown on the board. 1 is Challenge Saber, 2 is BSCC. The older guilds start at 100, so Tech Saber is 104.</summary>
         public virtual int Guild { get; set; } = 1;
         /// <summary>Map ids you skipped on What to pass, newest last.</summary>
         public virtual string Skipped { get; set; } = "";

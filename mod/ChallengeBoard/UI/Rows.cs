@@ -24,8 +24,31 @@ namespace ChallengeBoard.UI
             _slot.SetActive(cat != null);
             if (cat == null) return;
             _id = cat.Id;
-            Theme.Put(_text, on ? $"<b>{cat.Name}</b>" : cat.Name);
+            var name = Theme.Plain(Theme.Short(cat.Name, 9));
+            Theme.Put(_text, on ? $"<b>{name}</b>" : name);
             _text.DefaultColor = on ? accent : Theme.Muted;
+        }
+    }
+
+    internal class GuildView
+    {
+        [UIObject("slot")] private readonly GameObject _slot = null!;
+        [UIComponent("name")] private readonly ClickableText _text = null!;
+        private readonly Action<GuildInfo> _onPick;
+        private GuildInfo? _guild;
+
+        public GuildView(Action<GuildInfo> onPick) => _onPick = onPick;
+
+        [UIAction("pick")] private void Pick() { if (_guild != null) _onPick(_guild); }
+
+        public void Show(GuildInfo? guild, bool on, Color accent)
+        {
+            _slot.SetActive(guild != null);
+            _guild = guild;
+            if (guild == null) return;
+            var name = Theme.Plain(Theme.Short(guild.Name, 24));
+            Theme.Put(_text, on ? $"<b>{name}</b>" : name);
+            _text.DefaultColor = on ? accent : Color.white;
         }
     }
 

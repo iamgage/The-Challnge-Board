@@ -2,6 +2,7 @@
 import HTML from './index.html';
 
 const GS = 'https://api-dev.guildsaber.com'; // GuildSaber's public API. Move to api.guildsaber.com once it is live.
+const OLD = 'https://api-legacy.guildsaber.com'; // the older GuildSaber still runs Tech Saber and the other guilds that have not moved over
 const BL = 'https://api.beatleader.com';
 const NUMBER = { 2: { left: 473, top: 174, right: 47, bottom: 346 } }; // BSCC's level pictures are whole scenes, so small sizes show just the number
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -17,13 +18,14 @@ const json = (data, ttl = 0, status = 200) => new Response(JSON.stringify(data),
   'cache-control': ttl ? 'public, max-age=' + ttl : 'no-store' } });
 const int = (v, d, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
-async function gs(path, ttl) {
-  const r = await fetch(GS + path, { headers: { accept: 'application/json', 'user-agent': 'TheChallengeBoard/1.0 (+https://github.com/iamgage/The-Challnge-Board)' },
+async function gs(path, ttl, base = GS) {
+  const r = await fetch(base + path, { headers: { accept: 'application/json', 'user-agent': 'TheChallengeBoard/1.0 (+https://github.com/iamgage/The-Challnge-Board)' },
     cf: ttl ? { cacheTtl: ttl, cacheEverything: true } : undefined });
   if (r.status === 404) return null;
   if (!r.ok) throw new Err(502, 'GuildSaber is not answering right now (' + r.status + ')');
   return r.json();
 }
+const old = (path, ttl) => gs(path, ttl, OLD);
 const kvGet = async (env, k) => env.DB.prepare('SELECT v,at FROM kv WHERE k=?').bind(k).first();
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v,at) VALUES(?1,?2,?3) ON CONFLICT(k) DO UPDATE SET v=?2,at=?3').bind(k, JSON.stringify(v), now()).run();
 
@@ -40,13 +42,25 @@ async function guilds(env) {
       return { id: x.guild.id, name: x.guild.info.name, small: x.guild.info.smallName, color: hex(x.guild.info.color), ctx: c.id, point: c.pointIds[0], unit: pt ? pt.name : 'Points',
         cats: x.categories.map(k => [String(k.id), k.info.name === 'Miscellaneous' ? 'Misc' : k.info.name]) };
     }).sort((a, b) => a.id - b.id);
-    if (fresh.length) { raw = fresh; await kvSet(env, 'guilds', raw); }
+    if (fresh.length) {
+      const olds = await oldGuilds(fresh).catch(e => { console.log('old guilds: ' + e.message); return (raw || []).filter(g => g.old); });
+      raw = [...fresh, ...olds]; await kvSet(env, 'guilds', raw);
+    }
   } catch (e) { if (!raw) throw e; }
   GL = raw.map(g => ({ ...g, CATS: Object.fromEntries(g.cats) })); GL_AT = now();
   return GL;
 }
+// Guilds, levels, categories and maps from the older GuildSaber have their own numbers that overlap the new ones, so each kind is moved to its own range
+const O = { g: 100, level: 500000, cat: 1000, map: 10000000, player: 500000000, inCat: 1000000 };
+async function oldGuilds(fresh) {
+  const names = new Set(fresh.map(g => g.name.toLowerCase())), all = (await old('/guilds/data/all')).Guilds.filter(g => g.RankedDiffCount >= 20 && !names.has(g.Name.toLowerCase())).sort((a, b) => b.MemberCount - a.MemberCount);
+  const cats = await Promise.all(all.map(g => g.CategoryCount ? old('/categories/data/all?guild-id=' + g.ID) : []));
+  return all.map((g, i) => ({ id: O.g + g.ID, old: g.ID, name: g.Name.trim(), small: all.some(x => x !== g && x.SmallName === g.SmallName) ? g.Name.split(' ')[0] : g.SmallName,
+    color: hex(g.Color.RawValue), unit: 'Points', cats: cats[i].map(c => [String(O.cat + c.ID), c.Name]) }));
+}
 const guild = async (env, id) => { const all = await guilds(env); return all.find(g => g.id === +id) || all[0]; };
-const guildOut = g => ({ id: g.id, name: g.name, small: g.small, color: g.color, unit: g.unit, cats: g.cats.map(([id, name]) => ({ id, name })), logo: 'https://cdn-dev.guildsaber.com/guilds/' + g.id + '/logo.jpg', url: 'https://dev.guildsaber.com/guilds/' + g.id });
+const guildOut = g => ({ id: g.id, name: g.name, small: g.small, color: g.color, unit: g.unit, cats: g.cats.map(([id, name]) => ({ id, name })), old: !!g.old,
+  logo: g.old ? '' : 'https://cdn-dev.guildsaber.com/guilds/' + g.id + '/logo.jpg', url: g.old ? '' : 'https://dev.guildsaber.com/guilds/' + g.id });
 
 /* ---------- levels ---------- */
 const LVS = {};
@@ -56,22 +70,39 @@ async function levels(env, G) {
   const key = 'levels:' + G.id; let row = await kvGet(env, key), raw = row && JSON.parse(row.v);
   if (!row || now() - row.at > 21600) {
     try {
-      const fresh = await gs('/context/' + G.ctx + '/levels');
-      if (fresh && fresh.length) {
+      const fresh = G.old ? await oldLevels(env, G) : await gs('/context/' + G.ctx + '/levels');
+      if (fresh && fresh.length && G.old) { raw = fresh; await kvSet(env, key, raw); }
+      else if (fresh && fresh.length) {
         raw = fresh.filter(l => l.type === 'RankedMapList').map(l => [l.id, l.order, l.categoryId || 0, l.info.color, l.info.name, l.totalCount]);
         await kvSet(env, key, raw);
       }
     } catch (e) { if (!raw) throw e; }
   }
   const byId = {}, list = [], cat = {};
-  for (const [id, order, c, color, name, total] of raw || []) {
+  for (const [id, order, c, color, name, total, label] of raw || []) {
     byId[id] = { order, cat: c, name };
     // GuildSaber leaves some top levels black, which can't be read on a dark board, so they show as white
-    const l = { id, order, name, color: color ? hex(color) : '#ffffff', total };
+    const l = { id, order, name, color: color ? hex(color) : '#ffffff', total, label };
     if (!c) list.push(l); else if (total) (cat[c] = cat[c] || []).push(l);
   }
   for (const a of [list, ...Object.values(cat)]) a.sort((x, y) => x.order - y.order);
   return LVS[G.id] = { at: now(), byId, list, cat, color: Object.fromEntries(list.map(l => [l.order, l.color])) };
+}
+// The older levels have no picture and often no colour, so give those a ramp from green to violet
+function ramp(t) { const h = 130 - 200 * t, f = k => { const v = (k + (h + 360) / 30) % 12; return Math.round(255 * (0.58 - 0.37 * Math.max(-1, Math.min(v - 3, 9 - v, 1)))); }; return f(0) << 16 | f(8) << 8 | f(4); }
+function bright(c) { let a = [c >> 16 & 255, c >> 8 & 255, c & 255]; const l = a[0] * .3 + a[1] * .59 + a[2] * .11; if (l < 90) a = a.map(v => Math.round(v + (255 - v) * (90 - l) / 200)); return a[0] << 16 | a[1] << 8 | a[2]; }
+async function oldLevels(env, G) {
+  const [all, have] = await Promise.all([old('/levels/data/all?guild-id=' + G.old), env.DB.prepare('SELECT lvl,cats,COUNT(*) c FROM maps WHERE g=? GROUP BY lvl,cats').bind(G.id).all()]);
+  const ls = all.sort((a, b) => a.LevelNumber - b.LevelNumber || a.ID - b.ID), whole = ls.every((l, i) => Number.isInteger(l.LevelNumber) && l.LevelNumber >= 0 && (!i || l.LevelNumber !== ls[i - 1].LevelNumber));
+  const plain = ls.filter(l => l.LevelNumber < 100).length, out = [];
+  ls.forEach((l, i) => {
+    const order = whole ? l.LevelNumber : l.LevelNumber >= 100 ? l.LevelNumber | 0 : i + 1, name = l.UseName && l.Name ? l.Name.trim() : l.LevelNumber >= 100 ? 'Unpassed' : 'Level ' + l.LevelNumber;
+    const color = l.Color ? bright(l.Color & 0xffffff) : order >= 100 ? 0 : ramp(i / Math.max(1, plain - 1)), mine = have.results.filter(x => x.lvl === order);
+    const short = name.replace(/^(rank|level|lvl|tier)\s*/i, ''), label = /^[A-EST X\d][+↑↓]?$/.test(short) ? short : whole ? String(order) : String(l.LevelNumber);
+    out.push([O.level + l.ID, order, 0, color, name, mine.reduce((a, x) => a + x.c, 0), label]);
+    for (const [c] of G.cats) { const n = mine.filter(x => x.cats.includes(',' + c + ',')).reduce((a, x) => a + x.c, 0); if (n) out.push([O.level + l.ID + O.inCat * c, order, +c, color, name, n, label]); }
+  });
+  return out;
 }
 const colorOf = (L, order) => L.color[order] || '#8b93a7';
 
@@ -88,7 +119,10 @@ function mapRow(m, L) {
     vers: m.versions.map(x => [String(x.song.hash).toLowerCase(), x.difficulty.gameMode, x.difficulty.difficulty]) };
 }
 async function saveMaps(env, G, data, L, seen) {
-  const rows = data.map(m => mapRow(m, L)).filter(Boolean), t = JSON.stringify(rows);
+  return saveRows(env, G, data.map(m => mapRow(m, L)).filter(Boolean), seen);
+}
+async function saveRows(env, G, rows, seen) {
+  const t = JSON.stringify(rows);
   const g = f => "json_extract(value,'$." + f + "')";
   const cols = ['id', 'lvl', 'cats', 'name', 'artist', 'mapper', 'hash', 'bsr', 'mode', 'diff', 'star', 'acc', 'nps', 'bpm', 'dur', 'notes', 'max', 'bl', 'nc', 'minAcc'];
   await env.DB.batch([
@@ -96,6 +130,80 @@ async function saveMaps(env, G, data, L, seen) {
     env.DB.prepare("INSERT OR REPLACE INTO vers(hash,mode,diff,g,map_id) SELECT json_extract(v.value,'$[0]'),json_extract(v.value,'$[1]'),json_extract(v.value,'$[2]'),?2,json_extract(m.value,'$.id') FROM json_each(?1) m, json_each(m.value,'$.vers') v").bind(t, G.id)
   ]);
 }
+/* The older GuildSaber: maps come with no speed or note count, so BeatSaver fills those in */
+async function oldMapRows(data, L) {
+  const hashes = [...new Set(data.map(m => String(m.BeatSaverHash).toLowerCase()))], info = {};
+  for (let i = 0; i < hashes.length; i += 50) Object.assign(info, await gs('/maps/hash/' + hashes.slice(i, i + 50).join(','), 86400, 'https://api.beatsaver.com').then(r => hashes.length - i === 1 && r && r.id ? { [hashes[i]]: r } : r).catch(() => ({})));
+  return data.flatMap(m => m.Difficulties.map(d => {
+    const hash = String(m.BeatSaverHash).toLowerCase(), l = L.byId[O.level + d.LevelID]; if (!l) return null;
+    const v = info[hash] && info[hash].versions.find(x => x.hash.toLowerCase() === hash), b = v && v.diffs.find(x => x.characteristic === d.GameModeName && x.difficulty === d.BeatSaverDifficultyName);
+    const max = d.MaxScore || (b && b.maxScore) || 0;
+    return { id: O.map + d.DifficultyID, lvl: l.order, cats: d.GuildCategoryID ? ',' + (O.cat + d.GuildCategoryID) + ',' : ',', name: m.MapName + (m.MapSubName ? ' ' + m.MapSubName : ''), artist: m.MapAuthorName, mapper: m.Mapper, hash, bsr: m.BeatSaverID || null,
+      mode: d.GameModeName, diff: d.BeatSaverDifficultyName, star: null, acc: null, nps: b ? b.nps : 0, bpm: m.BPM, dur: m.Duration, notes: b ? b.notes : 0, max, bl: null, nc: d.Requirements & 1,
+      minAcc: d.MinScoreRequirement > 0 && max ? Math.round(d.MinScoreRequirement / max * 1000) / 10 : null, vers: [[hash, d.GameModeName, d.BeatSaverDifficultyName]] };
+  })).filter(Boolean);
+}
+async function syncOldMaps(env, G, L) {
+  const key = 'sync:' + G.id, row = await kvGet(env, key); let s = row ? JSON.parse(row.v) : { page: 1, start: now(), done: 0 };
+  if (s.done && now() - s.done < 259200) return false;
+  if (s.done) s = { page: 1, start: now(), done: 0 };
+  const r = await old('/rankedmaps/data/all?guild-id=' + G.old + '&countperpage=100&sort=2&page=' + s.page);
+  if (r && r.RankedMaps.length) await saveRows(env, G, await oldMapRows(r.RankedMaps, L), now());
+  s.total = r ? r.Metadata.TotalCount : 0; s.page++;
+  if (!r || s.page > r.Metadata.MaxPage) {
+    const c = await env.DB.prepare('SELECT COUNT(*) c FROM maps WHERE g=? AND seen>=?').bind(G.id, s.start).first();
+    if (c.c && c.c >= s.total * 0.95) await env.DB.batch([ env.DB.prepare('DELETE FROM maps WHERE g=? AND seen<?').bind(G.id, s.start), env.DB.prepare('DELETE FROM vers WHERE g=? AND map_id NOT IN (SELECT id FROM maps WHERE g=?)').bind(G.id, G.id), env.DB.prepare('DELETE FROM lb WHERE g=? AND map_id NOT IN (SELECT id FROM maps WHERE g=?)').bind(G.id, G.id) ]);
+    s.done = now(); delete LVS[G.id]; await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('levels:' + G.id).run(); // level totals are counted from the maps
+  }
+  await kvSet(env, key, s); return true;
+}
+// Turns the older leaderboard's players into this board's player numbers, adding anyone new. BeatLeader IDs are what both systems share.
+async function oldPlayers(env, rows) {
+  const by = new Map(rows.filter(x => x.BeatLeaderID && x.BeatLeaderID !== '0').map(x => [x.BeatLeaderID, x])); if (!by.size) return {};
+  const ids = Object.fromEntries((await env.DB.prepare('SELECT bl,id FROM ids WHERE bl IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...by.keys()])).all()).results.map(x => [x.bl, x.id]));
+  const add = [...by.values()].filter(x => !ids[x.BeatLeaderID]).map(x => { ids[x.BeatLeaderID] = O.player + x.ID; return [O.player + x.ID, x.Name, x.Avatar, x.Country, x.BeatLeaderID]; });
+  if (add.length) { const t = JSON.stringify(add); await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO players(id,name,avatar,country) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]') FROM json_each(?)").bind(t),
+    env.DB.prepare("INSERT OR IGNORE INTO ids(bl,id) SELECT json_extract(value,'$[4]'),json_extract(value,'$[0]') FROM json_each(?)").bind(t) ]); }
+  return ids;
+}
+const oldPass = s => s.State & 2 || s.State & 4096 ? 0 : s.State & 1 || s.State & 2048 ? 1 : s.State & 4 ? 2 : 0;
+// It has no working ranking list, so read every map's leaderboard once a week: that says who is in the guild and what they passed
+async function syncOldBoards(env, G, count) {
+  const key = 'boards:' + G.id, row = await kvGet(env, key), s = row ? JSON.parse(row.v) : { cur: 0, done: 0, ever: 0 };
+  if (s.done && now() - s.done < 604800) return false;
+  if (s.done) { s.cur = 0; s.done = 0; }
+  const todo = (await env.DB.prepare('SELECT id FROM maps WHERE g=? AND id>? ORDER BY id LIMIT ?').bind(G.id, s.cur, count).all()).results, got = []; let stop = null;
+  for (let i = 0; i < todo.length && !stop; i += 5) {
+    const part = todo.slice(i, i + 5), res = await Promise.all(part.map(m => old('/leaderboards/map/by-id/' + (m.id - O.map) + '?Page=1&CountPerPage=100').catch(e => { stop = e; })));
+    if (!stop) part.forEach((m, k) => got.push([m.id, res[k] ? res[k].Leaderboards : []]));
+  }
+  if (got.length) {
+    const ids = await oldPlayers(env, got.flatMap(x => x[1])), members = new Set();
+    const rows = got.map(([id, list]) => [id, JSON.stringify(list.filter(x => ids[x.BeatLeaderID]).map(x => { if (oldPass(x) === 1) members.add(ids[x.BeatLeaderID]); return [x.BeatLeaderID, oldPass(x), x.ModifiedScore, x.Rank, +x.UnixTimeSet || 0, (x.MissedNotes || 0) + (x.BadCuts || 0)]; }))]);
+    await env.DB.batch([ env.DB.prepare("INSERT OR REPLACE INTO lb(map_id,g,rows) SELECT json_extract(value,'$[0]'),?2,json_extract(value,'$[1]') FROM json_each(?1)").bind(JSON.stringify(rows), G.id),
+      env.DB.prepare('INSERT OR IGNORE INTO gp(g,id) SELECT ?2,value FROM json_each(?1)').bind(JSON.stringify([...members]), G.id) ]);
+    s.cur = got[got.length - 1][0];
+  }
+  if (!stop && todo.length < count) s.done = s.ever = now();
+  await kvSet(env, key, s); if (stop) throw stop; return true;
+}
+async function syncOld(env, all, turn) {
+  for (const G of all) if (await syncOldMaps(env, G, await levels(env, G))) return;
+  let at = all[turn % all.length];
+  for (const G of all) if (await syncOldBoards(env, G, 15)) { at = G; break; }
+  const due = await env.DB.prepare('SELECT id FROM gp WHERE g=? AND lvl_at<? ORDER BY lvl_at LIMIT 10').bind(at.id, now() - 172800).all();
+  await Promise.all(due.results.map(p => refreshLevel(env, at, p.id).catch(() => {})));
+}
+async function blOf(env, id) {
+  const read = async () => { const a = (await env.DB.prepare('SELECT bl FROM ids WHERE id=?').bind(id).all()).results.map(x => x.bl); return a.sort((x, y) => (y.startsWith('7656')) - (x.startsWith('7656')) || y.length - x.length); };
+  let a = await read();
+  if (!a.length && id < O.player) { const g = await gs('/players/' + id, 300); if (g) { await saveIds(env, [g]); a = await read(); } }
+  return a;
+}
+const saveIds = (env, players) => env.DB.prepare("INSERT INTO ids(bl,id) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?) WHERE true ON CONFLICT(bl) DO UPDATE SET id=excluded.id WHERE id<>excluded.id")
+  .bind(JSON.stringify(players.flatMap(p => { const a = p.playerLinkedAccounts || {}; return [...new Set([a.steamId, a.blNativeId, a.scoreSaberId])].filter(x => x && String(x).length > 9).map(x => [String(x), p.id]); }))).run();
+
 async function syncMaps(env, G, L, pages) {
   const key = 'sync:' + G.id, row = await kvGet(env, key), s = row ? JSON.parse(row.v) : { page: 1, start: now(), done: 0, recent: 0 };
   if (s.done && now() - s.done < 86400) {
@@ -131,6 +239,14 @@ function parseLevelStats(stats) {
   return { lvl, cats };
 }
 async function refreshLevel(env, G, id) {
+  if (G.old) {
+    const L = await levels(env, G); let d = null;
+    for (const bl of await blOf(env, id)) if ((d = await old('/players/data/by-blid/' + bl + '/1?guild-id=' + G.old))) break;
+    const at = x => x && L.byId[O.level + x] ? L.byId[O.level + x].order : 0, pt = d && (d.RankData || [])[0], p = { lvl: d ? at(d.LevelID) : null, cats: {}, points: pt ? pt.Points : 0, passes: d ? d.GuildValidPassCount || 0 : 0 };
+    for (const c of (d && d.CategoryData) || []) p.cats[O.cat + c.CategoryID] = at(c.LevelID);
+    await env.DB.prepare('INSERT INTO gp(g,id,points,passes,lvl,cats,lvl_at) VALUES(?1,?2,?6,?7,?3,?4,?5) ON CONFLICT(g,id) DO UPDATE SET points=?6,passes=?7,lvl=?3,cats=?4,lvl_at=?5').bind(G.id, id, p.lvl, JSON.stringify(p.cats), now(), p.points, p.passes).run();
+    return p;
+  }
   const p = parseLevelStats(await gs('/contexts/' + G.ctx + '/members/' + id + '/level-stats'));
   await env.DB.prepare('INSERT INTO gp(g,id,points,passes,lvl,cats,lvl_at) VALUES(?1,?2,0,0,?3,?4,?5) ON CONFLICT(g,id) DO UPDATE SET lvl=?3,cats=?4,lvl_at=?5').bind(G.id, id, p.lvl, JSON.stringify(p.cats), now()).run();
   return p;
@@ -144,6 +260,7 @@ async function syncPlayers(env, G, budget) {
     await env.DB.batch([
       env.DB.prepare('INSERT INTO players(id,name,avatar,country) SELECT ' + e([0, 1, 2, 3]) + ' FROM json_each(?1) WHERE true ON CONFLICT(id) DO UPDATE SET name=excluded.name,avatar=excluded.avatar,country=excluded.country').bind(rows),
       env.DB.prepare('INSERT INTO gp(g,id,points,passes) SELECT ?2,' + e([0, 4, 5]) + ' FROM json_each(?1) WHERE true ON CONFLICT(g,id) DO UPDATE SET points=excluded.points,lvl_at=CASE WHEN passes<>excluded.passes THEN 1 ELSE lvl_at END,passes=excluded.passes').bind(rows, G.id) ]);
+    await saveIds(env, r.data.map(x => x.player));
     const page = (s.done ? 1 : s.page) + 1;
     await kvSet(env, key, r.hasNextPage ? { page, done: 0 } : { page: 1, done: now() });
     budget -= 3;
@@ -165,11 +282,12 @@ async function getPlayer(env, G, id, fresh) {
     p = await read();
   }
   if (!p.lvl_at || now() - p.lvl_at > (fresh ? 60 : 600)) {
-    try { const r = await refreshLevel(env, G, id); p.lvl = r.lvl; p.cats = JSON.stringify(r.cats); } catch (e) { if (!p.lvl_at) throw e; }
+    try { const r = await refreshLevel(env, G, id); p.lvl = r.lvl; p.cats = JSON.stringify(r.cats); if (G.old) { p.points = r.points; p.passes = r.passes; } } catch (e) { if (!p.lvl_at) throw e; }
   }
   const out = playerOut(p, L), known = p.lvl != null ? null : await shared(env, G, id);
   if (known) Object.assign(out, { est: true, lvl: known.lvl, cats: known.cats, color: colorOf(L, known.lvl), passes: known.list.length, points: 0 });
   Object.defineProperty(out, 'known', { value: known && known.list }); // stays out of the JSON
+  if (G.old && !known) { const b = await kvGet(env, 'boards:' + G.id); if (!b || !JSON.parse(b.v).ever) out.part = true; } // its leaderboards are still being read for the first time
   const nx = L.list.find(l => l.order > (out.lvl || 0) && l.order < 100 && l.total);
   out.next = nx ? { order: nx.order, name: nx.name, color: nx.color, total: nx.total, id: nx.id } : null;
   out.rank = known ? 0 : (await env.DB.prepare('SELECT COUNT(*)+1 r FROM gp WHERE g=?3 AND (lvl>?1 OR (lvl=?1 AND points>?2))').bind(p.lvl || 0, p.points || 0, G.id).first()).r;
@@ -179,7 +297,7 @@ async function getPlayer(env, G, id, fresh) {
 // to say roughly where they stand: the hardest level they have already beaten a map from.
 async function shared(env, G, id) {
   const by = new Map();
-  for (const o of (await guilds(env)).filter(g => g.id !== G.id)) {
+  for (const o of (await guilds(env)).filter(g => g.id !== G.id && !g.old)) {
     const src = new Map((await passes(env, o, id).catch(() => [])).filter(x => x[1] === 1).map(x => [x[0], x])); if (!src.size) continue;
     const r = await env.DB.prepare('SELECT DISTINCT a.map_id src,m.id,m.lvl,m.cats,m.min_acc,m.max_score FROM vers a JOIN vers b ON b.hash=a.hash AND b.mode=a.mode AND b.diff=a.diff AND b.g=?2 JOIN maps m ON m.id=b.map_id WHERE a.map_id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify([...src.keys()]), G.id).all();
     for (const m of r.results) {
@@ -195,12 +313,20 @@ async function shared(env, G, id) {
 async function resolveBL(env, bl) {
   if (!/^\d{1,20}$/.test(bl || '')) throw new Err(400, 'That is not a BeatLeader ID');
   const r = await gs('/players/lookup/beatleader/' + bl, 300);
-  if (r === null) throw new Err(404, 'That BeatLeader account is not on GuildSaber yet');
+  if (r === null) { // maybe only on the older GuildSaber
+    const d = await old('/players/data/by-blid/' + bl + '/0', 300).catch(() => null); if (d && d.ID) return (await oldPlayers(env, [d]))[d.BeatLeaderID];
+    throw new Err(404, 'That BeatLeader account is not on GuildSaber yet');
+  }
   return +(typeof r === 'object' ? (r.id || r.playerId) : r);
 }
 async function passes(env, G, id) {
   const key = 'pass3:' + G.id + ':' + id, row = await kvGet(env, key);
   if (row && now() - row.at < 300) return JSON.parse(row.v);
+  if (G.old) {
+    const r = await env.DB.prepare('SELECT l.map_id id,j.value v FROM lb l,json_each(l.rows) j WHERE l.g=? AND json_extract(j.value,\'$[0]\') IN (SELECT bl FROM ids WHERE id=?)').bind(G.id, id).all();
+    const out = r.results.map(x => { const v = JSON.parse(x.v); return [x.id, v[1], v[2], v[3], v[4], v[5]]; });
+    await kvSet(env, key, out); return out;
+  }
   const url = n => '/players/' + id + '/contexts/' + G.ctx + '/ranked-scores?rankedScoreTypes=All&sortBy=DifficultyStar&order=Desc&pageSize=100&page=' + n;
   const first = await gs(url(1)); if (!first) return [];
   const rest = await Promise.all(Array.from({ length: Math.max(0, Math.min(12, first.totalPages) - 1) }, (_, i) => gs(url(i + 2))));
@@ -230,10 +356,11 @@ function multLeft(rate) { // share of the maximum multiplier you keep when misse
 const perHit = (score, max, miss, notes) => max && notes ? Math.min(115, 115 * score / max / multLeft((miss || 0) / notes)) : null;
 // Same rule as GuildSaber (levels in order, one pass each, stop at the first gap), counting only passes that weren't cheesed
 function cleanLevels(G, L, all, p, cutOff) {
+  if (p.part) return { lvl: p.lvl || 0, cats: p.cats };
   const from = cutOff && all.length ? Math.min(...all.map(r => r.lvl)) : 0; // very long histories load hardest first, so trust the levels below
   const run = (list, f, cap) => {
     const has = new Set(all.filter(r => !r.cheese && f(r)).map(r => r.lvl)); let top = 0;
-    if (p.est) return [...has].filter(l => l <= cap).reduce((a, l) => Math.max(a, l), 0);
+    if (p.est || G.old) return [...has].filter(l => l <= cap).reduce((a, l) => Math.max(a, l), 0);
     for (const l of list) { if (l.order > cap || (l.order > from && !has.has(l.order))) break; top = l.order; }
     return top;
   };
@@ -258,7 +385,20 @@ async function listMaps(env, G, q) {
   return { page, pages: Math.max(1, Math.ceil(total / size)), total, maps: r.results.map(m => mapOut(m, L, G)) };
 }
 const MODS = { NoObstacles: 'NO', NoBombs: 'NB', NoFail: 'NF', SlowerSong: 'SS', BatteryEnergy: 'BE', InstaFail: 'IF', SmallNotes: 'SC', ProMode: 'PM', FasterSong: 'FS', StrictAngles: 'SA', DisappearingArrows: 'DA', GhostNotes: 'GN', NoArrows: 'NA', SuperFastSong: 'SF', OldDots: 'OD', OffPlatform: 'OP' };
+// Older leaderboard rows in the same shape as the new ones
+async function oldRows(env, G, m, data) {
+  const L = await levels(env, G), ids = await oldPlayers(env, data), lv = await env.DB.prepare('SELECT id,lvl FROM gp WHERE g=? AND id IN (SELECT value FROM json_each(?))').bind(G.id, JSON.stringify(Object.values(ids))).all(), by = Object.fromEntries(lv.results.map(x => [x.id, x.lvl]));
+  return data.map(x => {
+    const id = ids[x.BeatLeaderID] || 0, l = by[id], miss = (x.MissedNotes || 0) + (x.BadCuts || 0), pass = oldPass(x), cut = perHit(x.ModifiedScore, m.max_score, miss, m.notes);
+    return { rank: x.Rank, id, name: x.Name, avatar: x.Avatar, country: x.Country, lvl: l == null ? null : l, color: l == null ? '#8b93a7' : colorOf(L, l), score: x.ModifiedScore, acc: m.max_score ? x.ModifiedScore / m.max_score * 100 : null, fc: x.FullCombo, miss,
+      mods: String(x.Modifiers || '').split(',').map(k => k.trim()).filter(Boolean).join(' '), cheese: pass === 1 && cut != null && cut < CHEESE, cut: cut == null ? null : Math.round(cut), status: pass === 1 ? 'pass' : pass ? 'pending' : 'invalid', at: +x.UnixTimeSet || 0, src: 'BeatLeader', bl: null };
+  });
+}
 async function mapBoard(env, G, m, page, size) {
+  if (G.old) {
+    const r = await old('/leaderboards/map/by-id/' + (m.id - O.map) + '?Page=' + page + '&CountPerPage=' + size, 60); if (!r || !r.Leaderboards) return { page: 1, pages: 1, total: 0, rows: [] };
+    return { page, pages: Math.max(1, r.Metadata.MaxPage), total: r.Metadata.TotalCount, rows: await oldRows(env, G, m, r.Leaderboards) };
+  }
   const r = await gs('/contexts/' + G.ctx + '/points/' + G.point + '/ranked-maps/' + m.id + '/leaderboard?sortBy=Points&order=Desc&pageSize=' + size + '&page=' + page, 60);
   if (!r) return { page: 1, pages: 1, total: 0, rows: [] };
   return { page, pages: Math.max(1, r.totalPages), total: r.totalCount, rows: await boardRows(env, G, m, r.data, (page - 1) * size) };
@@ -278,6 +418,10 @@ async function boardRows(env, G, m, data, from) {
   });
 }
 async function myScore(env, G, m, id) { // one player's own score on a map, for the in-game panel
+  if (G.old) {
+    const bl = (await blOf(env, id))[0], r = bl && await old('/leaderboards/map/by-id/' + (m.id - O.map) + '?Page=1&CountPerPage=1&PlayerBLID=' + bl, 30);
+    return r && r.PlayerScore ? (await oldRows(env, G, m, [r.PlayerScore]))[0] : null;
+  }
   const [g, p] = await Promise.all([gs('/ranked-maps/' + m.id + '/with-scores/' + id, 30), env.DB.prepare('SELECT * FROM players WHERE id=?').bind(id).first()]);
   const s = g && p && (g.rankedScores.find(x => x.isSelected && x.pointId === G.point) || g.rankedScores[0]); if (!s) return null;
   const row = (await boardRows(env, G, m, [{ rankedScore: s, player: { id: p.id, playerInfo: { username: p.name, avatarUrl: p.avatar, country: p.country } } }], 0))[0];
@@ -287,6 +431,14 @@ const getMap = async (env, id) => { const m = await env.DB.prepare('SELECT * FRO
 
 /* ---------- suggestions: a skill model shortlists, the AI picks and explains ---------- */
 const avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+// Maps of these levels that GuildSaber says this player still has to pass
+async function oldLeft(env, G, L, id, orders) {
+  const bl = (await blOf(env, id))[0], out = new Set(); if (!bl) return null;
+  const all = await Promise.all(L.list.filter(l => orders.includes(l.order)).map(l => old('/playlists/data/by-id/' + (l.id - O.level) + '?player-blid=' + bl, 60)));
+  for (const r of all) for (const s of (r && r.songs) || []) for (const d of s.difficulties) out.add(s.hash.toLowerCase() + d.characteristic + d.name[0].toUpperCase() + d.name.slice(1));
+  return out;
+}
+const levelName = (L, o) => { const l = L.list.find(x => x.order === o); return l && l.label && l.label !== String(o) ? l.name : 'Lvl ' + o; };
 async function suggest(env, G, id, cat, skip = []) { // skip: maps the player has already been shown, when they ask for more
   const CATS = G.CATS, [L, p] = await Promise.all([levels(env, G), getPlayer(env, G, id)]), ps = p.known || await passes(env, G, id);
   const sig = (p.est ? 'e' : '') + p.lvl + ':' + ps.length + ':' + ps.reduce((a, x) => Math.max(a, x[4]), 0), key = 'sug:' + G.id + ':' + id + (cat ? ':' + cat : ''), old = await kvGet(env, key);
@@ -303,10 +455,11 @@ async function suggest(env, G, id, cat, skip = []) { // skip: maps the player ha
   const ahead = orders.filter(o => o > base).slice(0, 3), want = [base, ...ahead].filter(Boolean);
   const pool = (await env.DB.prepare('SELECT * FROM maps WHERE g=? AND lvl IN (SELECT value FROM json_each(?)) AND cats LIKE ?').bind(G.id, JSON.stringify(want), cat ? '%,' + cat + ',%' : '%').all()).results;
   const longest = avg(near.slice(0, 20).map(m => m.dur)) || 180;
-  const seen = new Set(skip), scored = pool.filter(m => !done.has(m.id) && !seen.has(m.id)).map(m => {
+  const seen = new Set(skip), left = G.old && !p.est ? await oldLeft(env, G, L, id, want).catch(() => null) : null;
+  const scored = pool.filter(m => !done.has(m.id) && !seen.has(m.id) && (!left || left.has(m.hash + m.mode + m.diff))).map(m => {
     const cs = m.cats.split(',').filter(c => CATS[c]), k = cs.map(c => skill[c] == null ? base - 1.5 : skill[c]);
     const s = k.length ? avg(k) : base, sp = avg(cs.map(c => speed[c]).filter(Boolean)) || m.nps;
-    let x = 0.6 * ((s + base) / 2 - m.lvl) + 0.8 - 0.15 * Math.max(0, m.nps - sp) - 0.4 * Math.max(0, m.dur / longest - 1.4) + (tried.has(m.id) ? 0.3 : 0);
+    let x = 0.6 * ((s + base) / 2 - m.lvl) + 0.8 - 0.15 * Math.max(0, (m.nps || sp) - sp) - 0.4 * Math.max(0, m.dur / longest - 1.4) + (tried.has(m.id) ? 0.3 : 0);
     return { m, p: Math.min(0.95, Math.max(0.03, 1 / (1 + Math.exp(-x)))), tried: tried.has(m.id), cs };
   }).sort((a, b) => b.p - a.p);
   const take = (f, n) => { const out = [], per = {}; for (const c of scored.filter(f)) { const k = c.cs[0] || 0; if ((per[k] || 0) >= (cat ? n : Math.ceil(n / 3))) continue; per[k] = (per[k] || 0) + 1; out.push(c); if (out.length === n) break; } return out; };
@@ -315,12 +468,12 @@ async function suggest(env, G, id, cat, skip = []) { // skip: maps the player ha
   const reason = c => {
     const k = cat || c.cs[0], n = CATS[k] || 'this style', s = skill[k];
     if (c.tried) return 'You already have a score here that did not count as a pass, so you know the map.';
-    if (c.kind === 'level-up') return 'One pass here moves you to Lvl ' + c.m.lvl + inCat + (s == null ? '.' : ', and your best ' + n + ' passes average Lvl ' + s.toFixed(1) + '.');
+    if (c.kind === 'level-up') return 'One pass here moves you to ' + levelName(L, c.m.lvl) + inCat + (s == null ? '.' : ', and your best ' + n + ' passes average Lvl ' + s.toFixed(1) + '.');
     if (c.kind === 'warm-up') return 'Same level as you, good for building up ' + n + ' before the next jump.';
     return 'Above your next level. Try it on a good day.';
   };
   const picks = list.map(c => ({ ...mapOut(c.m, L, G), chance: Math.round(c.p * 100), kind: c.kind, why: reason(c) }));
-  const out = { sig, ai: false, player: p, summary: picks.length ? (ahead[0] ? (p.est ? 'You look about Lvl ' : 'You are Lvl ') + base + inCat + '. Pass any one Lvl ' + ahead[0] + (cat ? ' ' + CATS[cat] : '') + ' map to level up.' : 'You have reached the top level.') + (strong.length && !cat ? ' Your strongest category is ' + strong[0].split(' ')[0] + '.' : '') : 'No unpassed maps found near your level yet.', skills: Object.fromEntries(Object.entries(skill).map(([c, v]) => [CATS[c], +v.toFixed(1)])), picks };
+  const out = { sig, ai: false, player: p, summary: picks.length ? (ahead[0] ? (p.est ? 'You look about ' : 'You are ') + levelName(L, base) + inCat + '. Pass any one ' + levelName(L, ahead[0]) + (cat ? ' ' + CATS[cat] : '') + ' map to level up.' : 'You have reached the top level.') + (strong.length && !cat ? ' Your strongest category is ' + strong[0].split(' ')[0] + '.' : '') : 'No unpassed maps found near your level yet.', skills: Object.fromEntries(Object.entries(skill).map(([c, v]) => [CATS[c], +v.toFixed(1)])), picks };
   if (env.AI && picks.length) {
     const day = 'ai:' + new Date().toISOString().slice(0, 10), used = await kvGet(env, day), n = used ? JSON.parse(used.v) : 0;
     if (n < (skip.length ? AI_PER_DAY / 2 : AI_PER_DAY)) try { // asking for more can't use up everyone's first picks
@@ -384,7 +537,8 @@ async function meOut(env, G, s) {
 // GuildSaber's own level badges. The site takes webp; Unity can't read that, so the mod asks for ?png
 async function badge(env, G, order, png) {
   const l = (await levels(env, G)).list.find(x => x.order === order); if (!l) throw new Err(404, 'No such level');
-  return picture(env, (png ? 'png:' : 'img:') + l.id, 'https://cdn-dev.guildsaber.com/levels/' + l.id + '/cover.png', { ...(NUMBER[G.id] ? { trim: NUMBER[G.id] } : {}), width: 192, height: 192, fit: 'contain' }, png ? 'image/png' : 'image/webp', () => tile(l.order, l.color));
+  if (G.old) return picture(env, 'tile:' + l.id, 'drawn:' + (l.label || l.order) + l.color, null, 'image/png', () => tile(l.label || String(l.order), l.color));
+  return picture(env, (png ? 'png:' : 'img:') + l.id, 'https://cdn-dev.guildsaber.com/levels/' + l.id + '/cover.png', { ...(NUMBER[G.id] ? { trim: NUMBER[G.id] } : {}), width: 192, height: 192, fit: 'contain' }, png ? 'image/png' : 'image/webp', () => tile(l.label || String(l.order), l.color));
 }
 async function pfp(env, id) {
   const p = await env.DB.prepare('SELECT avatar FROM players WHERE id=?').bind(id).first();
@@ -395,6 +549,7 @@ async function picture(env, key, src, size, type, spare) {
   const row = await kvGet(env, key), old = row && JSON.parse(row.v);
   let data = typeof old === 'string' ? old : old && old.src === src && !(old.spare && now() - row.at > 604800) ? old.data : null;
   if (data && old.spare) type = 'image/png';
+  if (!data && !size) { data = await spare(); await kvSet(env, key, { src, data }); }
   if (!data) try {
     const o = await fetch(src); if (!o.ok) throw new Error('source ' + o.status);
     const out = (await env.IMAGES.input(o.body).transform(size).output({ format: type, ...(type === 'image/png' ? {} : { quality: 85 }) })).response();
@@ -408,16 +563,18 @@ async function picture(env, key, src, size, type, spare) {
 }
 
 // Some levels have no picture yet, so draw a plain numbered tile in the level's colour
-async function tile(order, color) {
+async function tile(label, color) {
   const S = 96, n = parseInt(color.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255], ink = c[0] * .3 + c[1] * .59 + c[2] * .11 > 140 ? 18 : 255;
   const SEG = { a: [0, 0, 1, 0], b: [1, 0, 1, 1], c: [1, 1, 1, 2], d: [0, 2, 1, 2], e: [0, 1, 0, 2], f: [0, 0, 0, 1], g: [0, 1, 1, 1] };
-  const DIG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], t = String(order), w = t.length > 2 ? 14 : 20, gap = t.length > 2 ? 11 : 15, h = 21, th = t.length > 2 ? 4 : 5;
+  const DIG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], t = label.length > 3 ? label.slice(0, 3) : label, w = t.length > 2 ? 14 : 20, gap = t.length > 2 ? 11 : 15, h = 21, th = t.length > 2 ? 4 : 5;
   const x0 = (S - (t.length * w + (t.length - 1) * gap)) / 2, y0 = S / 2 - h, segs = [];
-  [...t].forEach((d, i) => { for (const k of DIG[+d]) { const q = SEG[k], at = (x, y) => [x0 + i * (w + gap) + x * w + (1 - y) * 4, y0 + y * h]; segs.push([...at(q[0], q[1]), ...at(q[2], q[3])]); } });
+  const CH = { A: [[0, 2, .5, 0], [.5, 0, 1, 2], [.2, 1.3, .8, 1.3]], B: [[0, 0, 0, 2], [0, 0, .8, 0], [.8, 0, .8, 1], [0, 1, 1, 1], [1, 1, 1, 2], [0, 2, 1, 2]], C: [[1, 0, 0, 0], [0, 0, 0, 2], [0, 2, 1, 2]], D: [[0, 0, 0, 2], [0, 0, .6, 0], [.6, 0, 1, .5], [1, .5, 1, 1.5], [1, 1.5, .6, 2], [.6, 2, 0, 2]],
+    E: [[0, 0, 1, 0], [0, 1, .8, 1], [0, 2, 1, 2], [0, 0, 0, 2]], S: [...'afgcd'].map(k => SEG[k]), T: [[0, 0, 1, 0], [.5, 0, .5, 2]], X: [[0, 0, 1, 2], [1, 0, 0, 2]], '+': [[0, 1, 1, 1], [.5, .5, .5, 1.5]], '↑': [[.5, .4, .5, 1.6], [.5, .4, 0, .9], [.5, .4, 1, .9]], '↓': [[.5, .4, .5, 1.6], [.5, 1.6, 0, 1.1], [.5, 1.6, 1, 1.1]], '.': [[.5, 2, .5, 2]] };
+  [...t].forEach((d, i) => { for (const q of CH[d] || (DIG[+d] ? [...DIG[+d]].map(k => SEG[k]) : [])) { const at = (x, y) => [x0 + i * (w + gap) + x * w + (1 - y) * 4, y0 + y * h]; segs.push([...at(q[0], q[1]), ...at(q[2], q[3])]); } });
   const raw = new Uint8Array(S * (S * 4 + 1)), clamp = v => Math.max(0, Math.min(1, v));
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const px = x + .5, py = y + .5, qx = Math.max(Math.abs(px - S / 2) - S / 2 + 16, 0), qy = Math.max(Math.abs(py - S / 2) - S / 2 + 16, 0), a = clamp(16.5 - Math.hypot(qx, qy));
-    let m = 99; for (const [ax, ay, bx, by] of segs) { const dx = bx - ax, dy = by - ay, u = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)); m = Math.min(m, Math.hypot(px - ax - u * dx, py - ay - u * dy)); }
+    let m = 99; for (const [ax, ay, bx, by] of segs) { const dx = bx - ax, dy = by - ay, u = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)); m = Math.min(m, Math.hypot(px - ax - u * dx, py - ay - u * dy)); }
     const k = clamp(th + .5 - m), o = y * (S * 4 + 1) + 1 + x * 4;
     for (let j = 0; j < 3; j++) raw[o + j] = c[j] + (ink - c[j]) * k; raw[o + 3] = a * 255;
   }
@@ -429,6 +586,10 @@ async function tile(order, color) {
 }
 
 /* ---------- router ---------- */
+function plist(r, own, l, me) {
+  const file = [own.small, l.cat ? own.CATS[l.cat] : '', l.name, me ? 'not passed' : ''].filter(Boolean).join(' ').replace(/[^\w ]+/g, '').replace(/ +/g, '-').toLowerCase();
+  return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json', 'x-content-type-options': 'nosniff', 'content-disposition': 'attachment; filename="' + file + '.bplist"' } });
+}
 async function api(req, url, env) {
   const p = url.pathname.slice(4), q = url.searchParams; let m;
   if (req.method === 'POST') {
@@ -467,9 +628,9 @@ async function api(req, url, env) {
   if (p === '/maps') return json(await listMaps(env, G, q), 60);
   if (p === '/resolve') return json({ id: await resolveBL(env, q.get('bl')) }, 300);
   if (p === '/status') {
-    const [a, b, c, d] = await env.DB.batch(['SELECT g,COUNT(*) c FROM maps GROUP BY g', 'SELECT g,COUNT(*) c FROM gp GROUP BY g', 'SELECT g,COUNT(*) c FROM gp WHERE lvl IS NOT NULL GROUP BY g', "SELECT k,v FROM kv WHERE k LIKE 'sync:%'"].map(x => env.DB.prepare(x)));
+    const [a, b, c, d] = await env.DB.batch(['SELECT g,COUNT(*) c FROM maps GROUP BY g', 'SELECT g,COUNT(*) c FROM gp GROUP BY g', 'SELECT g,COUNT(*) c FROM gp WHERE lvl IS NOT NULL GROUP BY g', "SELECT k,v FROM kv WHERE k LIKE 'sync:%' OR k LIKE 'boards:%'"].map(x => env.DB.prepare(x)));
     const by = r => Object.fromEntries(r.results.map(x => [x.g, x.c]));
-    return json({ guilds: (await guilds(env)).map(g => g.small), maps: by(a), players: by(b), levelled: by(c), sync: Object.fromEntries(d.results.map(x => [x.k.slice(5), JSON.parse(x.v)])), signIn: oauthReady(env), ai: !!env.AI });
+    return json({ guilds: (await guilds(env)).map(g => g.small), maps: by(a), players: by(b), levelled: by(c), sync: Object.fromEntries(d.results.map(x => [x.k.replace('sync:', ''), JSON.parse(x.v)])), signIn: oauthReady(env), ai: !!env.AI });
   }
   if (p === '/players') {
     const L = await levels(env, G), page = int(q.get('page'), 1, 1, 9999), size = int(q.get('size'), 25, 5, 25), w = ['1'], b = [];
@@ -496,7 +657,7 @@ async function api(req, url, env) {
     return json({ ...pl, best, page, pages, total: list.length, clean: { ...cleanLevels(G, L, all, pl, ps.length >= 1200), cheesed: all.filter(r => r.cheese).length } });
   }
   if ((m = p.match(/^\/suggest\/(\d{1,9})$/))) return json(await suggest(env, G, +m[1], CATS[q.get('cat')] ? q.get('cat') : '', (q.get('skip') || '').slice(0, 4000).split(',').map(Number).filter(x => Number.isInteger(x) && x > 0)));
-  if ((m = p.match(/^\/map\/(\d{1,9})$/))) { const r = await getMap(env, +m[1]), O = await guild(env, r.g); return json({ map: mapOut(r, await levels(env, O), O), board: await mapBoard(env, O, r, int(q.get('page'), 1, 1, 9999), 25) }, 30); }
+  if ((m = p.match(/^\/map\/(\d{1,9})$/))) { const r = await getMap(env, +m[1]), own = await guild(env, r.g); return json({ map: mapOut(r, await levels(env, own), own), board: await mapBoard(env, own, r, int(q.get('page'), 1, 1, 9999), 25) }, 30); }
   if (p === '/mod/map') { // one call for the in-game panel
     const all = (await env.DB.prepare('SELECT m.* FROM vers v JOIN maps m ON m.id=v.map_id WHERE v.hash=? AND v.mode=? AND v.diff=?').bind(String(q.get('hash') || '').toLowerCase(), q.get('mode') || 'Standard', q.get('diff') || '').all()).results;
     const names = Object.fromEntries((await guilds(env)).map(g => [g.id, g.small])), v = all.find(x => x.g === G.id), others = all.filter(x => x.g !== G.id && names[x.g]).map(x => ({ g: x.g, small: names[x.g], lvl: x.lvl }));
@@ -505,14 +666,19 @@ async function api(req, url, env) {
     const [board, mine] = await Promise.all([mapBoard(env, G, v, int(q.get('page'), 1, 1, 9999), 10), me ? myScore(env, G, v, me).catch(e => { console.log('mine: ' + e.message); return null; }) : null]);
     return json({ ranked: true, map: mapOut(v, await levels(env, G), G), board, mine, others }, 20);
   }
-  if ((m = p.match(/^\/level\/(\d{1,6})\/playlist$/))) {
+  if ((m = p.match(/^\/level\/(\d{1,10})\/playlist$/))) {
     let own = null, l = null; for (const g of await guilds(env)) { const x = (await levels(env, g)).byId[m[1]]; if (x) { own = g; l = x; break; } }
     if (!l) throw new Err(404, 'No playlist for that level');
     const me = int(q.get('me'), 0, 0, 999999999); // with a player, only the maps they have not passed
+    if (own.old) {
+      const cat = l.cat ? l.cat - O.cat : 0, bl = me ? (await blOf(env, me))[0] : ''; if (me && !bl) throw new Err(404, 'GuildSaber does not know that player');
+      const r = await old('/playlists/data/by-id/' + (m[1] % O.inCat - O.level) + '?' + new URLSearchParams({ ...(cat ? { 'category-id': cat } : {}), ...(bl ? { 'player-blid': bl } : {}) }), 600); if (!r) throw new Err(404, 'No playlist for that level');
+      const lv = (await levels(env, own)).list.find(x => x.order === l.order);
+      return plist({ playlistTitle: [own.name, l.cat ? own.CATS[l.cat] : '', l.name].filter(Boolean).join(' ') + (me ? ' (not passed)' : ''), playlistAuthor: own.name, playlistDescription: 'From The Challenge Board', image: 'data:image/png;base64,' + await tile(lv.label, lv.color), songs: r.songs }, own, l, me);
+    }
     const r = await gs('/levels/' + m[1] + '/playlist?filter=' + (me ? 'NoneWithPassedScores&playerId=' + me : 'None'), 600); if (!r) throw new Err(404, 'No playlist for that level');
     if (me) r.playlistTitle += ' (not passed)';
-    const file = [own.small, l.cat ? own.CATS[l.cat] : '', l.name, me ? 'not passed' : ''].filter(Boolean).join(' ').replace(/[^\w ]+/g, '').replace(/ +/g, '-').toLowerCase();
-    return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json', 'x-content-type-options': 'nosniff', 'content-disposition': 'attachment; filename="' + file + '.bplist"' } });
+    return plist(r, own, l, me);
   }
   throw new Err(404, 'Not found');
 }
@@ -522,10 +688,14 @@ async function tick(env, minGap) {
   const t = now();
   const got = await env.DB.prepare("INSERT INTO kv(k,v,at) VALUES('tick','0',?1) ON CONFLICT(k) DO UPDATE SET at=?1 WHERE at<=?1-?2").bind(t, minGap).run();
   if (!got.meta.changes) return;
-  const all = await guilds(env), G = all[Math.floor(t / 60) % all.length], L = await levels(env, G);
+  const every = await guilds(env), all = every.filter(g => !g.old), olds = every.filter(g => g.old), min = Math.floor(t / 60);
+  if (olds.length && min % 2) { await syncOld(env, olds, min >> 1).catch(e => console.log('old: ' + e.message)); return; }
+  const G = all[(min >> 1) % all.length], L = await levels(env, G);
   const busy = await syncMaps(env, G, L, 3).catch(e => { console.log('maps: ' + e.message); return false; });
   await syncPlayers(env, G, busy ? 12 : 20).catch(e => console.log('players: ' + e.message));
-  if (new Date().getUTCMinutes() === 0) await env.DB.batch([env.DB.prepare('DELETE FROM sess WHERE exp<?').bind(t), env.DB.prepare('DELETE FROM dev WHERE exp<?').bind(t), env.DB.prepare("DELETE FROM kv WHERE at<? AND (k LIKE 'pass%' OR k LIKE 'sug:%' OR k LIKE 'ai:%')").bind(t - 172800)]);
+  if (new Date().getUTCMinutes() === 0) await env.DB.batch([env.DB.prepare('DELETE FROM sess WHERE exp<?').bind(t), env.DB.prepare('DELETE FROM dev WHERE exp<?').bind(t), env.DB.prepare("DELETE FROM kv WHERE at<? AND (k LIKE 'pass%' OR k LIKE 'sug:%' OR k LIKE 'ai:%')").bind(t - 172800),
+    // people who were only on the older GuildSaber and have now joined the new one have a new number
+    env.DB.prepare('DELETE FROM gp WHERE id>=? AND id NOT IN (SELECT id FROM ids)').bind(O.player), env.DB.prepare('DELETE FROM players WHERE id>=? AND id NOT IN (SELECT id FROM ids)').bind(O.player)]);
 }
 
 export default {
