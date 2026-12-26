@@ -41,7 +41,7 @@ namespace {
             return lastFlow.ptr();
         for (auto flow : UnityEngine::Resources::FindObjectsOfTypeAll<FlowCoordinator*>())
             if (holds(flow)) {
-                lastFlow = flow.unsafePtr();
+                lastFlow = flow;
                 return flow;
             }
         return nullptr;

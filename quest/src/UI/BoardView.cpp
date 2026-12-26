@@ -73,7 +73,7 @@ namespace {
     struct Key { std::string hash, mode, diff; bool operator==(Key const&) const = default; };
 
     // Everything on the screen. Made again when the game restarts its menu.
-    struct Screen {
+    struct Widgets {
         bool built = false;
         BSML::Backgroundable* bar = nullptr;
         HMUI::ImageView *face = nullptr, *badge = nullptr, *mapBadge = nullptr, *guildLogo = nullptr, *strip = nullptr;
@@ -825,7 +825,7 @@ namespace {
     }
 
     void Build(ChallengeBoard::BoardView* self) {
-        ui = Screen{};
+        ui = Widgets{};
         Pictures::Forget();
         auto root = Box(self->get_transform(), "ChallengeBoard", 0, 0, W, 75);
         root->set_anchorMin({0.5f, 0.5f});
@@ -985,7 +985,7 @@ void ChallengeBoard::BoardView::DidDeactivate(bool removedFromHierarchy, bool sc
 namespace Board::View {
     HMUI::ViewController* Get() {
         if (!view) {
-            ui = ::Screen{};
+            ui = Widgets{};
             Pictures::Forget();
             view = BSML::Helpers::CreateViewController<ChallengeBoard::BoardView*>();
         }
@@ -999,8 +999,9 @@ namespace Board::View {
         std::string id = selected.levelId ? static_cast<std::string>(selected.levelId) : "";
         constexpr std::string_view prefix = "custom_level_";
         int diff = (int) selected.difficulty.value__;
-        if (id.starts_with(prefix) && id.size() >= prefix.size() + 40 && selected.beatmapCharacteristic && diff >= 0 && diff < 5)
-            next = Key{id.substr(prefix.size(), 40), static_cast<std::string>(selected.beatmapCharacteristic->get_serializedName()), Diffs[diff]};
+        auto mode = const_cast<GlobalNamespace::BeatmapCharacteristicSO*>(selected.beatmapCharacteristic.unsafePtr());
+        if (id.starts_with(prefix) && id.size() >= prefix.size() + 40 && mode && diff >= 0 && diff < 5)
+            next = Key{id.substr(prefix.size(), 40), static_cast<std::string>(mode->get_serializedName()), Diffs[diff]};
         if (next == key && data)
             return;
         key = next;

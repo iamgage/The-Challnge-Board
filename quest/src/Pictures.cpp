@@ -101,7 +101,7 @@ namespace Board::Pictures {
                         auto sprite = Make(std::move(*bytes), next.round);
                         if (!sprite)
                             return;
-                        cache.insert_or_assign(next.url, SafePtrUnity<Sprite>(sprite));
+                        cache[next.url] = sprite;
                         order.remove(next.url);
                         order.push_back(next.url);
                         for (auto const& [image, url] : slots)
