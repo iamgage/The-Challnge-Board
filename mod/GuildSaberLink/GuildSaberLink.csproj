@@ -10,4 +10,14 @@
   <ItemGroup>
     <ProjectReference Include="../GuildSaber/clients/GuildSaber.CSharpClient/GuildSaber.CSharpClient.csproj" />
   </ItemGroup>
+  <!-- The JSON libraries are built for netstandard2.0 and look for these by name. The newer target leaves them out, so copy them in to be merged. -->
+  <ItemGroup>
+    <PackageReference Include="System.Buffers" Version="4.6.1" GeneratePathProperty="true" />
+    <PackageReference Include="System.Memory" Version="4.6.3" GeneratePathProperty="true" />
+    <PackageReference Include="System.Numerics.Vectors" Version="4.6.1" GeneratePathProperty="true" />
+    <PackageReference Include="System.Threading.Tasks.Extensions" Version="4.6.3" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="CopyHelpers" AfterTargets="Build">
+    <Copy DestinationFolder="$(OutDir)" SourceFiles="$(PkgSystem_Buffers)/lib/netstandard2.0/System.Buffers.dll;$(PkgSystem_Memory)/lib/netstandard2.0/System.Memory.dll;$(PkgSystem_Numerics_Vectors)/lib/netstandard2.0/System.Numerics.Vectors.dll;$(PkgSystem_Threading_Tasks_Extensions)/lib/netstandard2.0/System.Threading.Tasks.Extensions.dll" />
+  </Target>
 </Project>
