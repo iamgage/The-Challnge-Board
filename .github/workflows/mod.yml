@@ -38,7 +38,7 @@ jobs:
           ls -l ../mod/Link.dll
       - name: Try it on Mono against the real GuildSaber
         run: |
-          sudo apt-get install -y -qq mono-runtime libmono-system-net-http4.0-cil libmono-system-core4.0-cil libmono-system-numerics4.0-cil ca-certificates-mono > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete > /dev/null
           dotnet build mod/LinkTest -c Release -o linktest
           mono --version | head -1
           mono linktest/LinkTest.exe
