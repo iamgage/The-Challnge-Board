@@ -79,7 +79,7 @@ namespace ChallengeBoard
             catch (Exception e)
             {
                 _restUntil = DateTime.UtcNow + Rest;
-                _log($"GuildSaber did not answer, using the website for a few minutes: {e.Message}");
+                _log($"GuildSaber did not answer, using the website for a few minutes: {e.GetBaseException()}");
                 return null;
             }
         }

@@ -39,6 +39,7 @@ jobs:
       - name: Try it on Mono against the real GuildSaber
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete > /dev/null
+          sudo cert-sync /etc/ssl/certs/ca-certificates.crt > /dev/null
           dotnet build mod/LinkTest -c Release -o linktest
           mono --version | head -1
           mono linktest/LinkTest.exe
