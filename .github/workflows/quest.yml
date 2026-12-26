@@ -59,8 +59,13 @@ jobs:
         run: |
           qpm qmod manifest
           qpm qmod zip ChallengeBoard.qmod
-          cat mod.json
+          # built against the oldest logging library so it loads with that one and with every newer one
+          unzip -oq ChallengeBoard.qmod mod.json -d /tmp/pack && sed -i 's/"=4.6.4"/"^4.6.4"/' /tmp/pack/mod.json
+          grep -F '"^4.6.4"' /tmp/pack/mod.json && ! grep -F '"=' /tmp/pack/mod.json
+          (cd /tmp/pack && zip -q "$OLDPWD/ChallengeBoard.qmod" mod.json)
+          unzip -p ChallengeBoard.qmod mod.json
           unzip -l ChallengeBoard.qmod
+          test "$(unzip -Z1 ChallengeBoard.qmod | sort | tr '\n' ' ')" = "libchallenge-board.so mod.json "
       - uses: actions/upload-artifact@v4
         with: { name: ChallengeBoard-Quest, path: quest/ChallengeBoard.qmod }
       - uses: actions/upload-artifact@v4

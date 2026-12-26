@@ -23,6 +23,6 @@
     { "id": "bsml", "versionRange": "^0.4.55", "additionalData": {} },
     { "id": "songcore", "versionRange": "^1.1.26", "additionalData": {} },
     { "id": "web-utils", "versionRange": "^0.6.7", "additionalData": {} },
-    { "id": "paper2_scotland2", "versionRange": "^4.6.4", "additionalData": {} }
+    { "id": "paper2_scotland2", "versionRange": "=4.6.4", "additionalData": {} }
   ]
 }
