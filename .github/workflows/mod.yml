@@ -39,7 +39,9 @@ jobs:
       - name: Try it on Mono against the real GuildSaber
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete > /dev/null
-          sudo cert-sync /etc/ssl/certs/ca-certificates.crt > /dev/null
+          tool=$(dpkg -L $(dpkg -l | awk '/mono/{print $2}') 2>/dev/null | grep -m1 -E 'cert-sync\.exe$' || true); echo "certificate tool: ${tool:-none}"
+          if [ -n "$tool" ]; then sudo mono "$tool" /etc/ssl/certs/ca-certificates.crt | tail -2; fi
+          export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt SSL_CERT_DIR=/etc/ssl/certs MONO_TLS_PROVIDER=btls
           dotnet build mod/LinkTest -c Release -o linktest
           mono --version | head -1
           mono linktest/LinkTest.exe
