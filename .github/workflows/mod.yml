@@ -2,7 +2,7 @@ name: Build mod
 on:
   push:
     paths: ['mod/**', '.github/workflows/mod.yml']
-    branches: [main, guildsaber-client]
+    branches: [main]
   release:
     types: [published]
   pull_request:
@@ -37,6 +37,7 @@ jobs:
           ilrepack /internalize /ndebug /lib:. "/lib:../mod/Refs/Beat Saber_Data/Managed" /out:../mod/Link.dll GuildSaberLink.dll $(ls *.dll | grep -vx GuildSaberLink.dll)
           ls -l ../mod/Link.dll
       - name: Try it on Mono against the real GuildSaber
+        if: github.event_name != 'release' # a release must get its zip even when GuildSaber is down
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete > /dev/null
           # this Mono package trusts nobody until it is given the system's certificates
