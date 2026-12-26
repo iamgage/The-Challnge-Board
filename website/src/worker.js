@@ -151,10 +151,11 @@ async function syncOldMaps(env, G, L) {
   const key = 'sync:' + G.id, row = await kvGet(env, key); let s = row ? JSON.parse(row.v) : { page: 1, start: now(), done: 0 };
   if (s.done && now() - s.done < 259200) return false;
   if (s.done) s = { page: 1, start: now(), done: 0 };
-  const r = await old('/rankedmaps/data/all?guild-id=' + G.old + '&countperpage=100&sort=2&page=' + s.page);
-  if (r && r.RankedMaps.length) await saveRows(env, G, await oldMapRows(r.RankedMaps, L), now());
-  s.total = r ? r.Metadata.TotalCount : 0; s.page++;
-  if (!r || s.page > r.Metadata.MaxPage) {
+  const nums = Array.from({ length: s.max ? Math.min(4, s.max - s.page + 1) : 1 }, (_, i) => s.page + i); // 20 maps a page is the most it gives
+  const got = (await inPairs(nums, n => old('/rankedmaps/data/all?guild-id=' + G.old + '&countperpage=20&sort=2&page=' + n))).filter(Boolean), maps = got.flatMap(r => r.RankedMaps);
+  if (maps.length) await saveRows(env, G, await oldMapRows(maps, L), now());
+  if (got.length) { s.total = got[0].Metadata.TotalCount; s.max = got[0].Metadata.MaxPage; } s.page += nums.length;
+  if (s.page > (s.max || 0)) {
     const c = await env.DB.prepare('SELECT COUNT(*) c FROM maps WHERE g=? AND seen>=?').bind(G.id, s.start).first();
     if (c.c && c.c >= s.total * 0.95) await env.DB.batch([ env.DB.prepare('DELETE FROM maps WHERE g=? AND seen<?').bind(G.id, s.start), env.DB.prepare('DELETE FROM vers WHERE g=? AND map_id NOT IN (SELECT id FROM maps WHERE g=?)').bind(G.id, G.id), env.DB.prepare('DELETE FROM lb WHERE g=? AND map_id NOT IN (SELECT id FROM maps WHERE g=?)').bind(G.id, G.id) ]);
     s.done = now(); delete LVS[G.id]; await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('levels:' + G.id).run(); // level totals are counted from the maps
@@ -194,10 +195,10 @@ async function syncOldBoards(env, G, count) {
 }
 async function syncOld(env, all, turn) {
   let pages = 0;
-  for (const G of all) while (await syncOldMaps(env, G, await levels(env, G))) if (++pages === 4) return;
+  for (const G of all) while (await syncOldMaps(env, G, await levels(env, G))) if (++pages === 3) return;
   if (pages) return;
   let at = all[turn % all.length];
-  for (const G of all) if (await syncOldBoards(env, G, 15)) { at = G; break; }
+  for (const G of all) if (await syncOldBoards(env, G, 24)) { at = G; break; }
   const due = await env.DB.prepare('SELECT id FROM gp WHERE g=? AND lvl_at<? ORDER BY lvl_at LIMIT 10').bind(at.id, now() - 172800).all();
   await inPairs(due.results, p => refreshLevel(env, at, p.id).catch(() => {}));
 }
@@ -695,8 +696,8 @@ async function tick(env, minGap) {
   const got = await env.DB.prepare("INSERT INTO kv(k,v,at) VALUES('tick','0',?1) ON CONFLICT(k) DO UPDATE SET at=?1 WHERE at<=?1-?2").bind(t, minGap).run();
   if (!got.meta.changes) return;
   const every = await guilds(env), all = every.filter(g => !g.old), olds = every.filter(g => g.old), min = Math.floor(t / 60);
-  if (olds.length && min % 2) { await syncOld(env, olds, min >> 1).catch(e => kvSet(env, 'olderr', 'sync: ' + e.message)); return; }
-  const G = all[(min >> 1) % all.length], L = await levels(env, G);
+  if (olds.length && min % 4) { await syncOld(env, olds, min).catch(e => kvSet(env, 'olderr', 'sync: ' + e.message)); return; }
+  const G = all[(olds.length ? min >> 2 : min) % all.length], L = await levels(env, G);
   const busy = await syncMaps(env, G, L, 3).catch(e => { console.log('maps: ' + e.message); return false; });
   await syncPlayers(env, G, busy ? 12 : 20).catch(e => console.log('players: ' + e.message));
   if (new Date().getUTCMinutes() === 0) await env.DB.batch([env.DB.prepare('DELETE FROM sess WHERE exp<?').bind(t), env.DB.prepare('DELETE FROM dev WHERE exp<?').bind(t), env.DB.prepare("DELETE FROM kv WHERE at<? AND (k LIKE 'pass%' OR k LIKE 'sug:%' OR k LIKE 'ai:%')").bind(t - 172800),
