@@ -18,14 +18,17 @@ const json = (data, ttl = 0, status = 200) => new Response(JSON.stringify(data),
   'cache-control': ttl ? 'public, max-age=' + ttl : 'no-store' } });
 const int = (v, d, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
-async function gs(path, ttl, base = GS) {
+async function gs(path, ttl, base = GS, tries = 0) {
   const r = await fetch(base + path, { headers: { accept: 'application/json', 'user-agent': 'TheChallengeBoard/1.0 (+https://github.com/iamgage/The-Challnge-Board)' },
     cf: ttl ? { cacheTtl: ttl, cacheEverything: true } : undefined });
   if (r.status === 404) return null;
+  if (r.status === 429 && tries) { await new Promise(f => setTimeout(f, 2500)); return gs(path, ttl, base, tries - 1); }
   if (!r.ok) throw new Err(502, 'GuildSaber is not answering right now (' + r.status + ')');
   return r.json();
 }
-const old = (path, ttl) => gs(path, ttl, OLD);
+// The older API limits how fast it can be asked, so only two requests run at a time
+const LANE = [Promise.resolve(), Promise.resolve()]; let lane = 0;
+const old = (path, ttl) => { const i = lane++ % 2, run = LANE[i].then(() => gs(path, ttl, OLD, 3)); LANE[i] = run.catch(() => {}); return run; };
 const kvGet = async (env, k) => env.DB.prepare('SELECT v,at FROM kv WHERE k=?').bind(k).first();
 const kvSet = (env, k, v) => env.DB.prepare('INSERT INTO kv(k,v,at) VALUES(?1,?2,?3) ON CONFLICT(k) DO UPDATE SET v=?2,at=?3').bind(k, JSON.stringify(v), now()).run();
 
@@ -43,8 +46,9 @@ async function guilds(env) {
         cats: x.categories.map(k => [String(k.id), k.info.name === 'Miscellaneous' ? 'Misc' : k.info.name]) };
     }).sort((a, b) => a.id - b.id);
     if (fresh.length) {
-      const olds = await oldGuilds(fresh).catch(e => { console.log('old guilds: ' + e.message); return (raw || []).filter(g => g.old); });
+      const olds = await oldGuilds(fresh).catch(async e => { await kvSet(env, 'olderr', 'guilds: ' + e.message); return (raw || []).filter(g => g.old); });
       raw = [...fresh, ...olds]; await kvSet(env, 'guilds', raw);
+      if (!olds.length) await env.DB.prepare("UPDATE kv SET at=at-21000 WHERE k='guilds'").run(); // try again in ten minutes
     }
   } catch (e) { if (!raw) throw e; }
   GL = raw.map(g => ({ ...g, CATS: Object.fromEntries(g.cats) })); GL_AT = now();
@@ -630,7 +634,7 @@ async function api(req, url, env) {
   if (p === '/status') {
     const [a, b, c, d] = await env.DB.batch(['SELECT g,COUNT(*) c FROM maps GROUP BY g', 'SELECT g,COUNT(*) c FROM gp GROUP BY g', 'SELECT g,COUNT(*) c FROM gp WHERE lvl IS NOT NULL GROUP BY g', "SELECT k,v FROM kv WHERE k LIKE 'sync:%' OR k LIKE 'boards:%'"].map(x => env.DB.prepare(x)));
     const by = r => Object.fromEntries(r.results.map(x => [x.g, x.c]));
-    return json({ guilds: (await guilds(env)).map(g => g.small), maps: by(a), players: by(b), levelled: by(c), sync: Object.fromEntries(d.results.map(x => [x.k.replace('sync:', ''), JSON.parse(x.v)])), signIn: oauthReady(env), ai: !!env.AI });
+    return json({ guilds: (await guilds(env)).map(g => g.small), maps: by(a), players: by(b), levelled: by(c), sync: Object.fromEntries(d.results.map(x => [x.k.replace('sync:', ''), JSON.parse(x.v)])), signIn: oauthReady(env), ai: !!env.AI, oldError: await env.DB.prepare("SELECT v,at FROM kv WHERE k='olderr'").first() });
   }
   if (p === '/players') {
     const L = await levels(env, G), page = int(q.get('page'), 1, 1, 9999), size = int(q.get('size'), 25, 5, 25), w = ['1'], b = [];
@@ -689,7 +693,7 @@ async function tick(env, minGap) {
   const got = await env.DB.prepare("INSERT INTO kv(k,v,at) VALUES('tick','0',?1) ON CONFLICT(k) DO UPDATE SET at=?1 WHERE at<=?1-?2").bind(t, minGap).run();
   if (!got.meta.changes) return;
   const every = await guilds(env), all = every.filter(g => !g.old), olds = every.filter(g => g.old), min = Math.floor(t / 60);
-  if (olds.length && min % 2) { await syncOld(env, olds, min >> 1).catch(e => console.log('old: ' + e.message)); return; }
+  if (olds.length && min % 2) { await syncOld(env, olds, min >> 1).catch(e => kvSet(env, 'olderr', 'sync: ' + e.message)); return; }
   const G = all[(min >> 1) % all.length], L = await levels(env, G);
   const busy = await syncMaps(env, G, L, 3).catch(e => { console.log('maps: ' + e.message); return false; });
   await syncPlayers(env, G, busy ? 12 : 20).catch(e => console.log('players: ' + e.message));
