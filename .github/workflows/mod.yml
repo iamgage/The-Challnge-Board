@@ -27,6 +27,8 @@ jobs:
         run: |
           git init -q mod/GuildSaber && cd mod/GuildSaber
           git fetch -q --depth 1 https://github.com/GuildSaber/GuildSaber "$(cat ../guildsaber-version.txt)" && git checkout -q FETCH_HEAD
+          # 10.0.10 has two known security holes (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), fixed in 10.0.16
+          sed -i 's/"10\.0\.10"/"10.0.16"/' Directory.Packages.props && grep -F 'Include="System.Text.Json" Version="10.0.16"' Directory.Packages.props
       - name: Pack GuildSaber's client into one file
         run: |
           dotnet build mod/GuildSaberLink -c Release -o link
