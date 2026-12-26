@@ -45,7 +45,7 @@ jobs:
           get QuestPackageManager/Il2CppQuestTypePatching/releases/download/v0.18.3/CustomTypes.qmod
           get raineaeternal/Quest-SongCore/releases/download/v1.1.26/SongCore.qmod
           get Fernthedev/paperlog/releases/download/v4.6.4/paper2_scotland2.qmod
-          get bsq-ports/WebUtils/releases/download/v0.6.7/WebUtils.qmod
+          get RedBrumbler/WebUtils/releases/download/v0.6.7/WebUtils.qmod
           get bsq-legacy/beatsaber-hook-legacy/releases/download/v6.4.4/beatsaber-hook.qmod
           find /tmp/mods -name '*.so'
           sys="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/24"
