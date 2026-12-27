@@ -87,7 +87,7 @@ namespace Board::UI {
     }
 
     void Arrow(Transform* parent, char const* name, float x, std::function<void()> onClick) {
-        auto box = Box(parent, name, 0, 0, 9, 20);
+        auto box = Box(parent, name, 0, 0, 8, 20);
         box->set_anchorMin({0.5f, 0.5f});
         box->set_anchorMax({0.5f, 0.5f});
         box->set_pivot({0.5f, 0.5f});

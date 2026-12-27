@@ -29,6 +29,8 @@ namespace Board::UI {
     BSML::ClickableText* Link(UnityEngine::Transform* box, std::string const& text, float size, std::function<void()> onClick, Align align = Align::Left, std::string const& hint = "");
     UnityEngine::UI::Button* Button(UnityEngine::Transform* box, std::string const& text, float size, std::function<void()> onClick, std::string const& hint = "");
     // The big arrow that turns to the next leaderboard. x is measured from the middle of the screen.
+    // The pointer passes straight through anything outside a leaderboard's own rectangle (about 43 to each side), so stay inside it.
+    inline constexpr float ArrowX = 37.5f;
     void Arrow(UnityEngine::Transform* parent, char const* name, float x, std::function<void()> onClick);
     HMUI::ImageView* Image(UnityEngine::Transform* box);
     BSML::Backgroundable* Background(UnityEngine::Transform* box);

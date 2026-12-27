@@ -120,18 +120,14 @@ namespace {
         );
     }
 
-    // Just right of the game's board, halfway up, clear of BeatLeader's own buttons
+    // In the free space between the scores and the right edge of the game's board
     void AddArrow(PlatformLeaderboardViewController* board) {
         auto root = board->get_transform();
         if (root->Find(ArrowName))
             return;
-        float x = 0, half = 44;
-        if (auto header = root->Find("HeaderPanel")) {
-            auto rect = header->GetComponent<UnityEngine::RectTransform*>();
-            x = root->InverseTransformPoint(rect->TransformPoint({rect->get_rect().get_center().x, 0, 0})).x;
-            half = std::max(half, rect->get_rect().get_width() / 2);
-        }
-        Board::UI::Arrow(root, ArrowName, x + half + 6, []() { Board::Screen::Show(true); });
+        float half = board->get_rectTransform()->get_rect().get_width() / 2;
+        logger.info("The game's board is {} wide", half * 2);
+        Board::UI::Arrow(root, ArrowName, half > 20 ? std::min(half - 5, Board::UI::ArrowX) : Board::UI::ArrowX, []() { Board::Screen::Show(true); });
     }
 
     ViewController* Choose(FlowCoordinator* flow, ViewController* wanted) {

@@ -836,7 +836,9 @@ namespace {
         root->set_anchorMin({0.5f, 0.5f});
         root->set_anchorMax({0.5f, 0.5f});
         root->set_pivot({0.5f, 0.5f});
-        root->set_anchoredPosition({0, 1});
+        // a little smaller and to the left, which leaves room for the arrow inside the area that can be pressed
+        root->set_localScale({0.87f, 0.87f, 1});
+        root->set_anchoredPosition({-4.8f, 1});
 
         auto bar = Box(root, "Bar", 0, 0, W, 9.4f);
         ui.bar = Background(bar);
@@ -917,7 +919,7 @@ namespace {
             row.unpassed = Button(Box(row.root, "Unpassed", 66.5f, 0.6f, 20, 5.8f), "Get unpassed", 2.8f, [i]() { if (auto level = ui.listRows[i].level) SavePlaylist(*level, true); }, "Playlist with only the maps you have not passed");
         }
 
-        Arrow(self->get_transform(), "Arrow", W / 2 + 6, []() { Board::Screen::Show(false); });
+        Arrow(self->get_transform(), "Arrow", ArrowX, []() { Board::Screen::Show(false); });
         Button(Box(root, "Account", 33, 69.6f, 22, 5.6f), "Account", 2.9f, OpenAccount);
 
         auto d = Popup(root, ui.detail, 72, 45);
