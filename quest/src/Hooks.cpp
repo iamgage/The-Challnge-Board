@@ -21,7 +21,10 @@
 #include "GlobalNamespace/PlatformLeaderboardViewController.hpp"
 #include "GlobalNamespace/SoloFreePlayFlowCoordinator.hpp"
 #include "HMUI/FlowCoordinator.hpp"
+#include "HMUI/Screen.hpp"
+#include "HMUI/ScreenSystem.hpp"
 #include "HMUI/ViewController.hpp"
+#include "UnityEngine/GameObject.hpp"
 #include "UnityEngine/Resources.hpp"
 
 using namespace GlobalNamespace;
@@ -53,31 +56,68 @@ namespace {
         return nullptr;
     }
 
+    bool Visible(ViewController* controller) { return controller && controller->get_gameObject()->get_activeInHierarchy(); }
+    ViewController* Wanted() { return Board::config.show ? Board::View::Get() : static_cast<ViewController*>(game.ptr()); }
+    ViewController* Other() { return Board::config.show ? static_cast<ViewController*>(game.ptr()) : Board::View::Get(); }
+
+    void Describe(char const* when, FlowCoordinator* flow, HMUI::Screen* screen) {
+        logger.info("{}: want {}, wanted visible {}, other visible {}, menu has it {}, screen has it {}", when, Board::config.show ? "ours" : "the game's", Visible(Wanted()), Visible(Other()),
+            flow->_rightScreenViewController.unsafePtr() == Wanted(), screen && screen->_rootViewController.unsafePtr() == Wanted());
+    }
+
+    // The menu can note down a board that never made it onto the screen, for example when it was asked for while the
+    // menu was still opening. Asking for that same board again then does nothing, so go by what is really showing.
     void Swap() {
         auto flow = game ? Flow() : nullptr;
-        if (!flow && game && lastFlow) {
-            logger.warn("Neither leaderboard seems to be on screen, using the last menu that showed one");
+        if (!flow && game && lastFlow && lastFlow->get_isActivated())
             flow = lastFlow.ptr();
-        }
-        if (!flow)
+        if (!flow) {
             logger.error("Found no menu to switch the leaderboard in");
-        else
-            flow->SetRightScreenViewController(game.ptr(), ViewController::AnimationType::None); // the hook below picks which one
+            return;
+        }
+        HMUI::Screen* screen = flow->_screenSystem ? flow->_screenSystem->get_rightScreen().unsafePtr() : nullptr;
+        Describe("Before", flow, screen);
+        if (!Visible(Other()))
+            return; // already switched, or you left the menu
+        if (flow->_rightScreenViewController.unsafePtr() == Wanted() || (screen && screen->_rootViewController.unsafePtr() == Wanted()))
+            flow->SetRightScreenViewController(nullptr, ViewController::AnimationType::None);
+        flow->SetRightScreenViewController(game.ptr(), ViewController::AnimationType::None); // the hook below picks which one
+
+        Board::After(0.3f, []() {
+            auto flow = lastFlow && game ? lastFlow.ptr() : nullptr;
+            if (!flow || !flow->_screenSystem)
+                return;
+            auto screen = flow->_screenSystem->get_rightScreen().unsafePtr();
+            Describe("After", flow, screen);
+            if (!Visible(Other()) || !flow->get_isActivated() || !screen)
+                return; // it worked, or you left the menu
+            logger.warn("The menu did not switch, so changing the screen itself");
+            if (auto other = Other(); other->get_isActivated())
+                other->__Deactivate(true, true, false);
+            screen->SetRootViewController(nullptr, ViewController::AnimationType::None);
+            screen->SetRootViewController(Wanted(), ViewController::AnimationType::None);
+            Describe("Forced", flow, screen);
+        });
     }
 
     // BeatLeader builds its screen up to a second after the game's board first opens. Taking the board away before
-    // that, or in the middle of a click on it, can crash the game, so wait for both.
+    // that, in the middle of a click on it, or while the menu is still moving goes wrong, so wait for all three.
     void SwapSoon() {
         if (swapping)
             return;
         swapping = true;
-        logger.info("Pressed the arrow");
-        BSML::MainThreadScheduler::ScheduleUntil([]() { return std::chrono::steady_clock::now() - openedAt > std::chrono::milliseconds(1500); }, []() {
-            swapping = false;
-            logger.info("Switching to {}", Board::config.show ? "The Challenge Board" : "the other leaderboards");
-            Board::Guard("Switching", Swap);
-            logger.info("Switched");
-        });
+        auto asked = std::chrono::steady_clock::now();
+        BSML::MainThreadScheduler::ScheduleUntil(
+            [asked]() {
+                auto now = std::chrono::steady_clock::now();
+                bool moving = lastFlow && lastFlow->get_isInTransition();
+                return (now - openedAt > std::chrono::milliseconds(1500) && !moving) || now - asked > std::chrono::seconds(4);
+            },
+            []() {
+                swapping = false;
+                Board::Guard("Switching", Swap);
+            }
+        );
     }
 
     // Just right of the game's board, halfway up, clear of BeatLeader's own buttons
@@ -114,10 +154,7 @@ namespace {
         AddArrow(board);
         // it can reach the screen without passing the hook below, so swap once it has finished opening
         if (Board::config.show)
-            Board::Later([]() {
-                if (game && game->get_isActivated() && Board::config.show)
-                    Swap();
-            });
+            SwapSoon();
     }
 }
 
@@ -125,6 +162,7 @@ namespace Board::Screen {
     void Show(bool ours) {
         config.show = ours;
         config.Save();
+        logger.info("Pressed the arrow for {}", ours ? "ours" : "the game's");
         SwapSoon();
     }
 }
