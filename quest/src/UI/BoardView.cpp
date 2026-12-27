@@ -723,6 +723,11 @@ namespace {
     }
 
     void PressPick(Api::Pick pick) {
+        if (!Maps::Ready()) {
+            say = "The game is still loading your songs. Try again in a moment.";
+            Render();
+            return;
+        }
         if (Maps::Has(pick.hash)) {
             if (jumping)
                 return;
@@ -912,8 +917,8 @@ namespace {
             row.unpassed = Button(Box(row.root, "Unpassed", 66.5f, 0.6f, 20, 5.8f), "Get unpassed", 2.8f, [i]() { if (auto level = ui.listRows[i].level) SavePlaylist(*level, true); }, "Playlist with only the maps you have not passed");
         }
 
-        Button(Box(root, "Game", 16, 69.6f, 32, 5.6f), "Other leaderboards", 2.9f, []() { Board::Screen::Show(false); });
-        Button(Box(root, "Account", 50, 69.6f, 22, 5.6f), "Account", 2.9f, OpenAccount);
+        Arrow(self->get_transform(), "Arrow", W / 2 + 6, []() { Board::Screen::Show(false); });
+        Button(Box(root, "Account", 33, 69.6f, 22, 5.6f), "Account", 2.9f, OpenAccount);
 
         auto d = Popup(root, ui.detail, 72, 45);
         ui.dFace = Image(Box(d, "Face", 3, 3, 11, 11));
@@ -966,7 +971,9 @@ namespace {
 void ChallengeBoard::BoardView::DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
     Guard("Showing the board", [&]() {
         if (firstActivation) {
+            logger.info("Building the board");
             Build(this);
+            logger.info("Built the board");
             Session::SetListener(SessionChanged);
         }
         if (ui.built)

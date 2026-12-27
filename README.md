@@ -23,7 +23,7 @@ Scores come from the BeatLeader and ScoreSaber mods through GuildSaber, so keep 
 
 1. Mod Beat Saber 1.40.8 with ModsBeforeFriday or another Scotland2 patcher, and install the BeatLeader mod.
 2. Download the `.qmod` from [Releases](https://github.com/iamgage/The-Challnge-Board/releases) and upload it there. It installs what it needs by itself.
-3. In Solo, press **Challenge Board** under the leaderboard. **Other leaderboards** takes you back.
+3. In Solo, press the big arrow on the right of the leaderboard to switch to The Challenge Board, and again to go back.
 
 It finds you by the BeatLeader mod or your Meta account. If it can't, press **Account** and paste your BeatLeader or ScoreSaber profile link.
 

@@ -28,6 +28,8 @@ namespace Board::UI {
     HMUI::CurvedTextMeshPro* Text(UnityEngine::Transform* box, float size, Align align = Align::Left, bool wrap = false);
     BSML::ClickableText* Link(UnityEngine::Transform* box, std::string const& text, float size, std::function<void()> onClick, Align align = Align::Left, std::string const& hint = "");
     UnityEngine::UI::Button* Button(UnityEngine::Transform* box, std::string const& text, float size, std::function<void()> onClick, std::string const& hint = "");
+    // The big arrow that turns to the next leaderboard. x is measured from the middle of the screen.
+    void Arrow(UnityEngine::Transform* parent, char const* name, float x, std::function<void()> onClick);
     HMUI::ImageView* Image(UnityEngine::Transform* box);
     BSML::Backgroundable* Background(UnityEngine::Transform* box);
     void Paint(BSML::Backgroundable* background, UnityEngine::Color color, float alpha);

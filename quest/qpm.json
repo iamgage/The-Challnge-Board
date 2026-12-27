@@ -5,7 +5,7 @@
   "info": {
     "name": "The Challenge Board",
     "id": "challenge-board",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "url": "https://github.com/iamgage/The-Challnge-Board",
     "additionalData": { "overrideSoName": "libchallenge-board.so", "cmake": true }
   },

@@ -1,6 +1,9 @@
 // Puts the board on the right screen in place of the game's leaderboard, and back.
 // The way of swapping comes from the Quest port of Hitbloq, see NOTICE.md.
 
+#include <algorithm>
+#include <chrono>
+
 #include "Config.hpp"
 #include "Session.hpp"
 #include "UI/BoardView.hpp"
@@ -27,7 +30,9 @@ using HMUI::ViewController;
 namespace {
     SafePtrUnity<FlowCoordinator> lastFlow;
     SafePtrUnity<PlatformLeaderboardViewController> game;
-    constexpr char const* ButtonName = "ChallengeBoardButton";
+    constexpr char const* ArrowName = "ChallengeBoardArrow";
+    std::chrono::steady_clock::time_point openedAt{};
+    bool swapping = false;
 
     // The menu whose right screen holds either leaderboard
     FlowCoordinator* Flow() {
@@ -52,6 +57,35 @@ namespace {
             flow->SetRightScreenViewController(game.ptr(), ViewController::AnimationType::None); // the hook below picks which one
     }
 
+    // BeatLeader builds its screen up to a second after the game's board first opens. Taking the board away before
+    // that, or in the middle of a click on it, can crash the game, so wait for both.
+    void SwapSoon() {
+        if (swapping)
+            return;
+        swapping = true;
+        std::chrono::duration<float> open = std::chrono::steady_clock::now() - openedAt;
+        Board::After(std::max(0.05f, 1.5f - open.count()), []() {
+            swapping = false;
+            logger.info("Switching to {}", Board::config.show ? "The Challenge Board" : "the other leaderboards");
+            Swap();
+            logger.info("Switched");
+        });
+    }
+
+    // Just right of the game's board, halfway up, clear of BeatLeader's own buttons
+    void AddArrow(PlatformLeaderboardViewController* board) {
+        auto root = board->get_transform();
+        if (root->Find(ArrowName))
+            return;
+        float x = 0, half = 44;
+        if (auto header = root->Find("HeaderPanel")) {
+            auto rect = header->GetComponent<UnityEngine::RectTransform*>();
+            x = root->InverseTransformPoint(rect->TransformPoint({rect->get_rect().get_center().x, 0, 0})).x;
+            half = std::max(half, rect->get_rect().get_width() / 2);
+        }
+        Board::UI::Arrow(root, ArrowName, x + half + 6, []() { Board::Screen::Show(true); });
+    }
+
     ViewController* Choose(FlowCoordinator* flow, ViewController* wanted) {
         auto board = il2cpp_utils::try_cast<PlatformLeaderboardViewController>(wanted).value_or(nullptr);
         if (!board)
@@ -63,19 +97,13 @@ namespace {
 
     void GameBoardShown(PlatformLeaderboardViewController* board) {
         game = board;
+        openedAt = std::chrono::steady_clock::now();
         static bool started = false;
         if (!started) {
             started = true;
             Board::Session::Start();
         }
-        if (!board->get_transform()->Find(ButtonName)) {
-            auto box = Board::UI::Box(board->get_transform(), ButtonName, 0, 0, 34, 5.4f);
-            box->set_anchorMin({0.5f, 0});
-            box->set_anchorMax({0.5f, 0});
-            box->set_pivot({0.5f, 1});
-            box->set_anchoredPosition({0, 3});
-            Board::UI::Button(box, "Challenge Board", 2.9f, []() { Board::Screen::Show(true); }, "Show The Challenge Board");
-        }
+        AddArrow(board);
         // it can reach the screen without passing the hook below, so swap once it has finished opening
         if (Board::config.show)
             Board::Later([]() {
@@ -89,7 +117,7 @@ namespace Board::Screen {
     void Show(bool ours) {
         config.show = ours;
         config.Save();
-        Swap();
+        SwapSoon();
     }
 }
 

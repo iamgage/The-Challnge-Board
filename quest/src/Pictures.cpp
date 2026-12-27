@@ -30,7 +30,8 @@ namespace Board::Pictures {
         constexpr size_t Keep = 200, MaxBytes = 4 << 20;
 
         struct Wanted { std::string url; float round; };
-        std::map<HMUI::ImageView*, std::string> slots;
+        struct Slot { SafePtrUnity<HMUI::ImageView> image; std::string url; };
+        std::map<HMUI::ImageView*, Slot> slots;
         std::map<std::string, SafePtrUnity<Sprite>> cache;
         std::list<std::string> order; // oldest first
         std::set<std::string> busy;
@@ -73,7 +74,7 @@ namespace Board::Pictures {
 
         void Trim() {
             for (auto it = order.begin(); it != order.end() && cache.size() > Keep;) {
-                bool shown = std::any_of(slots.begin(), slots.end(), [&](auto const& slot) { return slot.second == *it; });
+                bool shown = std::any_of(slots.begin(), slots.end(), [&](auto const& slot) { return slot.second.url == *it; });
                 if (shown) {
                     ++it;
                     continue;
@@ -104,9 +105,9 @@ namespace Board::Pictures {
                         cache[next.url] = sprite;
                         order.remove(next.url);
                         order.push_back(next.url);
-                        for (auto const& [image, url] : slots)
-                            if (url == next.url)
-                                Paint(image, sprite);
+                        for (auto& [_, slot] : slots) // the screen can be gone by now
+                            if (slot.url == next.url && slot.image)
+                                Paint(slot.image.ptr(), sprite);
                         Trim();
                     });
                     Pump();
@@ -120,7 +121,10 @@ namespace Board::Pictures {
             return;
         auto known = url.empty() ? cache.end() : cache.find(url);
         bool have = known != cache.end() && known->second;
-        slots[image] = url;
+        auto& slot = slots[image];
+        if (!slot.image)
+            slot.image = image;
+        slot.url = url;
         Paint(image, have ? known->second.ptr() : nullptr);
         if (url.empty() || have || !busy.insert(url).second)
             return;

@@ -33,12 +33,8 @@ using Category = SelectLevelCategoryViewController_LevelCategory;
 namespace Board::Maps {
     namespace {
         BeatmapLevel* Level(std::string const& hash) {
-            auto level = SongCore::API::Loading::GetLevelByHash(hash);
-            if (level)
-                return level;
-            std::string upper = hash;
-            std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return std::toupper(c); });
-            return SongCore::API::Loading::GetLevelByHash(upper);
+            // the song list may not be touched while it is being filled
+            return Ready() ? SongCore::API::Loading::GetLevelByHash(hash) : nullptr;
         }
 
         template <class T>
@@ -152,6 +148,7 @@ namespace Board::Maps {
         }
     }
 
+    bool Ready() { return SongCore::API::Loading::AreSongsLoaded() && !SongCore::API::Loading::AreSongsRefreshing(); }
     bool Has(std::string const& hash) { return Level(hash) != nullptr; }
 
     void Install(Api::Pick const& pick, std::function<void(bool, std::string)> done) {
