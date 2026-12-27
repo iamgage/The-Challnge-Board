@@ -3,7 +3,7 @@
   "name": "The Challenge Board",
   "id": "challenge-board",
   "author": "iamgage",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "packageId": "com.beatgames.beatsaber",
   "packageVersion": "1.40.8_7379",
   "description": "A leaderboard for challenge maps ranked by guild level: Challenge Saber, BSCC, Tech Saber and Rank Saber.",
