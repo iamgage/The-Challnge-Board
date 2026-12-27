@@ -11,6 +11,7 @@
 #include "main.hpp"
 
 #include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "bsml/shared/BSML/MainThreadScheduler.hpp"
 
 #include "GlobalNamespace/BeatmapKey.hpp"
 #include "GlobalNamespace/BeatmapLevel.hpp"
@@ -53,7 +54,14 @@ namespace {
     }
 
     void Swap() {
-        if (auto flow = game ? Flow() : nullptr)
+        auto flow = game ? Flow() : nullptr;
+        if (!flow && game && lastFlow) {
+            logger.warn("Neither leaderboard seems to be on screen, using the last menu that showed one");
+            flow = lastFlow.ptr();
+        }
+        if (!flow)
+            logger.error("Found no menu to switch the leaderboard in");
+        else
             flow->SetRightScreenViewController(game.ptr(), ViewController::AnimationType::None); // the hook below picks which one
     }
 
@@ -63,11 +71,11 @@ namespace {
         if (swapping)
             return;
         swapping = true;
-        std::chrono::duration<float> open = std::chrono::steady_clock::now() - openedAt;
-        Board::After(std::max(0.05f, 1.5f - open.count()), []() {
+        logger.info("Pressed the arrow");
+        BSML::MainThreadScheduler::ScheduleUntil([]() { return std::chrono::steady_clock::now() - openedAt > std::chrono::milliseconds(1500); }, []() {
             swapping = false;
             logger.info("Switching to {}", Board::config.show ? "The Challenge Board" : "the other leaderboards");
-            Swap();
+            Board::Guard("Switching", Swap);
             logger.info("Switched");
         });
     }
