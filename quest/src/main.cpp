@@ -25,6 +25,7 @@ extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noe
 }
 
 extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
+    Paper::Logger::RegisterFileContextId("ChallengeBoard");
     il2cpp_functions::Init();
     BSML::Init();
     custom_types::Register::AutoRegister();

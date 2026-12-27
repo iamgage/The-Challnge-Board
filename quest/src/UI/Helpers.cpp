@@ -67,7 +67,7 @@ namespace Board::UI {
     }
 
     BSML::ClickableText* Link(Transform* box, std::string const& value, float size, std::function<void()> onClick, Align align, std::string const& hint) {
-        auto text = BSML::Lite::CreateClickableText(box, value, TMPro::FontStyles::Normal, size, {0, 0}, {0, 0}, onClick);
+        auto text = BSML::Lite::CreateClickableText(box, value, TMPro::FontStyles::Normal, size, {0, 0}, {0, 0}, [onClick]() { Guard("A press", onClick); });
         Fill(text->get_rectTransform());
         Style(text, size, align, false);
         if (!hint.empty())
@@ -76,13 +76,25 @@ namespace Board::UI {
     }
 
     UnityEngine::UI::Button* Button(Transform* box, std::string const& text, float size, std::function<void()> onClick, std::string const& hint) {
-        auto button = BSML::Lite::CreateUIButton(box, text, Vector2(0, 0), Vector2(0, 0), onClick);
+        auto button = BSML::Lite::CreateUIButton(box, text, Vector2(0, 0), Vector2(0, 0), [onClick]() { Guard("A press", onClick); });
         Unfit(button->get_gameObject());
         Fill(button->GetComponent<RectTransform*>());
         BSML::Lite::SetButtonTextSize(button, size);
         if (!hint.empty())
             BSML::Lite::AddHoverHint(button->get_gameObject(), hint);
         return button;
+    }
+
+    void Arrow(Transform* parent, char const* name, float x, std::function<void()> onClick) {
+        auto box = Box(parent, name, 0, 0, 9, 20);
+        box->set_anchorMin({0.5f, 0.5f});
+        box->set_anchorMax({0.5f, 0.5f});
+        box->set_pivot({0.5f, 0.5f});
+        box->set_anchoredPosition({x, 0});
+        Paint(Background(box), Color(0.04f, 0.04f, 0.06f, 1), 0.65f);
+        auto link = Link(box, "<b>></b>", 11, std::move(onClick), Align::Center, "Next leaderboard");
+        Tint(link, Soft);
+        link->set_highlightColor(White);
     }
 
     HMUI::ImageView* Image(Transform* box) {
