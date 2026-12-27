@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 
 #include "main.hpp"
 
@@ -91,10 +92,14 @@ namespace Board::UI {
         box->set_anchorMax({0.5f, 0.5f});
         box->set_pivot({0.5f, 0.5f});
         box->set_anchoredPosition({x, 0});
-        Paint(Background(box), Color(0.04f, 0.04f, 0.06f, 1), 0.65f);
-        auto link = Link(box, "<b>></b>", 11, std::move(onClick), Align::Center, "Next leaderboard");
-        Tint(link, Soft);
-        link->set_highlightColor(White);
+        auto held = std::make_shared<SafePtrUnity<UnityEngine::UI::Button>>();
+        *held = Button(box, ">", 8, [held, onClick]() {
+            // the dots show that the press arrived, even when the switch has to wait a moment
+            BSML::Lite::SetButtonText(held->ptr(), "...");
+            After(2.5f, [held]() { if (*held) BSML::Lite::SetButtonText(held->ptr(), ">"); });
+            onClick();
+        }, "Next leaderboard");
+        box->SetAsLastSibling();
     }
 
     HMUI::ImageView* Image(Transform* box) {
